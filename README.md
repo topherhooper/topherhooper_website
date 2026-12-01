@@ -22,16 +22,17 @@ the Google settings that have to list `topherhooper.com`, are in World Wide War'
 
 ## Look
 
-The page uses "Field notes", the shared style for every topherhooper.com site (built from
-Topher's own photos; the front page takes the Dusk family and its `ember` accent).
-`site/style/field-notes.css` is a copy of the approved tokens and components, plus one media
-query so the dark theme follows the visitor's setting. Photos in `site/photos/` are resized
-copies with location data stripped; anything new must be the same, and must not show houses,
-streets, cars or people. Captions are the subject and the month the photo was taken.
+The page is one drawn garden: sky, lawn, tall irises, and a flower bed along the bottom. Each
+project is a sign staked in the bed, with its own drawing. Everything is inline SVG in
+`site/index.html`; there are no image files. The colours come from "Field notes", the shared
+palette for topherhooper.com sites (`site/style/field-notes.css`), which was worked out from
+Topher's photos. The photos are reference, not content: the page does not show them.
+
+Copy is short and in Topher's voice, first person. It does not explain how things work.
 
 ## Adding a project
 
-Add one `<li>` card to `site/index.html`. Serve `site/` (for example
+Add one `<li>` card to the `signs` list in `site/index.html`, with a small SVG drawing of its own. Serve `site/` (for example
 `python3 -m http.server -d site`) and open it to check: the stylesheet and photos use
 root paths, so opening the file directly shows the page unstyled. Keep anything personal off
 this page: it is public.
