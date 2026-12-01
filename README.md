@@ -15,14 +15,26 @@ right here, then asks World Wide War's server for a session cookie that covers a
 topherhooper.com, so play.topherhooper.com is signed in too; Sign out clears it everywhere.
 `firebase.json` rewrites `/api/session` to that server. The Firebase SDK loads from Google's
 CDN, so there is still no build. Where a pop-up cannot open (some phones, pop-up blockers) the
-link falls back to a plain sign-in page at `play.topherhooper.com/signin`. How it works, and
+link falls back to a plain sign-in page at `play.topherhooper.com/signin`, as it does when Google's
+settings do not list `topherhooper.com` yet. How it works, and
 the Google settings that have to list `topherhooper.com`, are in World Wide War's
 `docs/deployment.md`, "Shared sign-in" and "Sign-in origins".
 
+## Look
+
+The page uses "Field notes", the shared style for every topherhooper.com site (built from
+Topher's own photos; the front page takes the Dusk family and its `ember` accent).
+`site/style/field-notes.css` is a copy of the approved tokens and components, plus one media
+query so the dark theme follows the visitor's setting. Photos in `site/photos/` are resized
+copies with location data stripped; anything new must be the same, and must not show houses,
+streets, cars or people. Captions are the subject and the month the photo was taken.
+
 ## Adding a project
 
-Add one `<li>` card to `site/index.html`. Open `site/index.html` in a browser to check it.
-Keep anything personal off this page: it is public.
+Add one `<li>` card to `site/index.html`. Serve `site/` (for example
+`python3 -m http.server -d site`) and open it to check: the stylesheet and photos use
+root paths, so opening the file directly shows the page unstyled. Keep anything personal off
+this page: it is public.
 
 ## Deploying
 

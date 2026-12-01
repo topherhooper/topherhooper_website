@@ -1,0 +1,127 @@
+/* Field notes: the shared look for topherhooper.com sites.
+   Copied from the approved style guide (tokens.css + components/bundle.css); the only
+   addition is the media query, so the dark ("Dusk") theme follows the phone's setting. */
+@import url("https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap");
+/* Field notes — generated from tokens.json */
+:root, [data-theme="light"] {
+  --paper: #ffffff;
+  --sky: #edf2f5;
+  --print: #fbfbf9;
+  --line: #d5dbe0;
+  --edge: #8a939c;
+  --ink: #1c1e21;
+  --ink-muted: #596069;
+  --ink-print: #3a3d42;
+  --ember: #b4471a;
+  --ember-soft: #fbe6d9;
+  --lagoon: #11606b;
+  --lagoon-soft: #dcf0f1;
+  --surf: #3f7fc4;
+  --leaf: #3b5e27;
+  --leaf-soft: #e4eedc;
+  --bloom: #b02e66;
+  --bloom-soft: #f9e1ec;
+  --iris: #5e367c;
+  --sun: #d2a521;
+  --on-accent: #ffffff;
+  --focus: #1c1e21;
+  --shadow-print: 0 1px 2px rgba(28,30,33,.14), 0 6px 16px rgba(28,30,33,.08);
+}
+[data-theme="dark"] {
+  --paper: #15171c;
+  --sky: #1f232a;
+  --print: #e9e8e3;
+  --line: #343a43;
+  --edge: #6b737d;
+  --ink: #eef0f2;
+  --ink-muted: #a9b0b8;
+  --ink-print: #3a3d42;
+  --ember: #f29a6b;
+  --ember-soft: #3a2117;
+  --lagoon: #6cc3cf;
+  --lagoon-soft: #12302f;
+  --surf: #7fb3ee;
+  --leaf: #9cc77e;
+  --leaf-soft: #1d2a16;
+  --bloom: #f08bb4;
+  --bloom-soft: #38192a;
+  --iris: #c3a3e0;
+  --sun: #e3b93a;
+  --on-accent: #15171c;
+  --focus: #eef0f2;
+  --shadow-print: 0 1px 2px rgba(0,0,0,.5), 0 8px 20px rgba(0,0,0,.35);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 64px;
+  --radius-print: 2px;
+  --radius-control: 6px;
+  --radius-pill: 999px;
+  --font-display: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-text: "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+.display { font-family: var(--font-display); font-size: 48px; line-height: 50px; font-weight: 700; letter-spacing: -0.02em; }
+.title { font-family: var(--font-display); font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.015em; }
+.heading { font-family: var(--font-display); font-size: 20px; line-height: 26px; font-weight: 600; }
+.body { font-family: var(--font-text); font-size: 17px; line-height: 26px; font-weight: 400; }
+.small { font-family: var(--font-text); font-size: 14px; line-height: 20px; font-weight: 400; }
+.caption { font-family: var(--font-text); font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: 0.01em; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15171c;
+    --sky: #1f232a;
+    --print: #e9e8e3;
+    --line: #343a43;
+    --edge: #6b737d;
+    --ink: #eef0f2;
+    --ink-muted: #a9b0b8;
+    --ink-print: #3a3d42;
+    --ember: #f29a6b;
+    --ember-soft: #3a2117;
+    --lagoon: #6cc3cf;
+    --lagoon-soft: #12302f;
+    --surf: #7fb3ee;
+    --leaf: #9cc77e;
+    --leaf-soft: #1d2a16;
+    --bloom: #f08bb4;
+    --bloom-soft: #38192a;
+    --iris: #c3a3e0;
+    --sun: #e3b93a;
+    --on-accent: #15171c;
+    --focus: #eef0f2;
+    --shadow-print: 0 1px 2px rgba(0,0,0,.5), 0 8px 20px rgba(0,0,0,.35);
+  }
+}
+/* Which site you are on picks the accent. Put one class on <body>. */
+.site-home   { --accent: var(--ember);  --accent-soft: var(--ember-soft); }
+.site-play   { --accent: var(--lagoon); --accent-soft: var(--lagoon-soft); }
+.site-garden { --accent: var(--leaf);   --accent-soft: var(--leaf-soft); }
+:root { --accent: var(--ember); --accent-soft: var(--ember-soft); }
+
+/* Postcard: a photo printed with a white border and a written caption. */
+.fn-postcard { display: inline-block; margin: 0; background: var(--print); padding: var(--space-2) var(--space-2) 0; border-radius: var(--radius-print); box-shadow: var(--shadow-print); max-width: 100%; }
+.fn-postcard img, .fn-postcard .fn-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 1px; }
+.fn-postcard.is-tall img, .fn-postcard.is-tall .fn-photo { aspect-ratio: 3 / 4; }
+.fn-postcard figcaption { font-family: var(--font-text); font-size: 13px; line-height: 18px; color: var(--ink-print); padding: var(--space-2) 2px var(--space-2); }
+.fn-postcard.is-tilt-l { transform: rotate(-1.5deg); }
+.fn-postcard.is-tilt-r { transform: rotate(1.2deg); }
+
+/* Site band: the photo strip across the top of every site. */
+.fn-band { position: relative; min-height: 220px; display: flex; align-items: flex-end; overflow: hidden; background: var(--accent); }
+.fn-band > img, .fn-band > .fn-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fn-band-plate { position: relative; margin: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--paper); color: var(--ink); border-radius: var(--radius-print); box-shadow: var(--shadow-print); }
+.fn-band-plate h1 { margin: 0; font-family: var(--font-display); font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -.015em; }
+.fn-band-plate p { margin: 2px 0 0; font-family: var(--font-text); font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+
+/* Buttons. */
+.fn-btn { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-control); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font: 700 16px/1 var(--font-text); cursor: pointer; text-decoration: none; }
+.fn-btn:hover { filter: brightness(1.08); }
+.fn-btn:active { transform: translateY(1px); }
+.fn-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fn-btn.is-quiet { background: transparent; color: var(--ink); border-color: var(--edge); }
+.fn-btn.is-quiet:hover { background: var(--sky); filter: none; }
+.fn-btn[disabled] { opacity: .45; cursor: not-allowed; }
