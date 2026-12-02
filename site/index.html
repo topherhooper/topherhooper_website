@@ -142,6 +142,21 @@
         border-color: #5e367c;
         background: #eadff5;
       }
+      /* The name is the way to the account page, which Play serves. */
+      .account a.account-name,
+      .account a.account-name:hover {
+        padding: 0;
+        border: 0;
+        border-bottom: 2px dotted #d6cbe4;
+        border-radius: 0;
+        background: none;
+        color: #2a1c3d;
+        font-weight: 400;
+      }
+      .account a.account-name:hover {
+        border-bottom-color: #5e367c;
+        color: #5e367c;
+      }
       /* Signed out there is only the button, so the pill around it steps back. */
       .account:has(> a:only-child) {
         padding: 0;
@@ -509,7 +524,11 @@
           event.preventDefault();
           fetch('/api/session', { method: 'DELETE' }).then(() => signedOut(), () => signedOut());
         });
-        box.replaceChildren(el('span', name), out);
+        const who = el('a', name);
+        who.className = 'account-name';
+        who.href = PLAY + '/account';
+        who.title = 'Your account';
+        box.replaceChildren(who, out);
       }
 
       async function signIn() {
