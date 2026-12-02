@@ -153,6 +153,30 @@
         background: #5e367c;
         color: #fff;
       }
+      /* On a phone, as on the other sites: who is signed in on the right of the first row,
+         the links across the row under it. */
+      @media (max-width: 560px) {
+        .topbar {
+          gap: 0.5rem;
+        }
+        .account {
+          order: 1;
+          margin-left: auto;
+          padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+          font-size: 0.8rem;
+          gap: 0.4rem;
+        }
+        .account a {
+          padding: 0.25rem 0.6rem;
+          font-size: 0.8rem;
+        }
+        .site-links {
+          order: 2;
+          width: 100%;
+          margin-right: 0;
+          justify-content: space-between;
+        }
+      }
       h1 {
         margin: 0;
         max-width: 9em;
