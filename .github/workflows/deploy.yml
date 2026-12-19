@@ -1,0 +1,47 @@
+# Deploy the static front page to Firebase Hosting whenever site files land on main,
+# or on demand from the Actions tab.
+#
+# Uses keyless Workload Identity Federation against the shared `github-pool` in GCP project
+# fluted-citizen-269819 (no stored secrets). One-time setup is documented in README.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'firebase.json'
+      - '.firebaserc'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-topherhooper-home
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy topherhooper-home
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Deploy Firebase Hosting
+        run: >-
+          npx --yes firebase-tools@15 deploy
+          --only hosting:topherhooper-home
+          --project fluted-citizen-269819
+          --non-interactive

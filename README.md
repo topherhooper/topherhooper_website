@@ -39,12 +39,58 @@ this page: it is public.
 
 ## Deploying
 
+Pushes to `main` that touch `site/**`, `firebase.json`, `.firebaserc`, or
+`.github/workflows/deploy.yml` deploy automatically through GitHub Actions (`Deploy` workflow,
+keyless Workload Identity Federation, no stored secrets). You can also trigger it manually from
+**Actions → Deploy → Run workflow** or with `gh workflow run deploy.yml`.
+
+Manual fallback from a laptop:
+
 ```sh
 npx firebase-tools login                       # once per computer
 npx firebase-tools deploy --only hosting:topherhooper-home
 ```
 
-## One-time setup (already done once it's live)
+### One-time auto-deploy setup (Workload Identity Federation)
+
+Reuses the existing `github-pool` Workload Identity Pool in `fluted-citizen-269819` (alongside
+the `github-provider` for `razzle-dazzle` and `worldwidewar` for `WorldWideWar` — do not edit
+those sibling providers). Run once in bash:
+
+```bash
+PROJECT=fluted-citizen-269819
+REPO=topherhooper/topherhooper_website
+POOL=github-pool
+PROVIDER=topherhooper-website
+SA_NAME=gha-home-deploy
+SA=${SA_NAME}@${PROJECT}.iam.gserviceaccount.com
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+
+gcloud iam service-accounts create "$SA_NAME" \
+  --display-name="GitHub Actions deploy (topherhooper.com)" --project "$PROJECT"
+
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${SA}" --role="roles/firebasehosting.admin" --condition=None
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${SA}" --role="roles/run.viewer" --condition=None
+
+gcloud iam workload-identity-pools providers create-oidc "$PROVIDER" \
+  --project="$PROJECT" --location=global --workload-identity-pool="$POOL" \
+  --display-name="topherhooper_website" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
+  --attribute-condition="assertion.repository == '${REPO}'"
+
+gcloud iam service-accounts add-iam-policy-binding "$SA" \
+  --project="$PROJECT" --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL}/attribute.repository/${REPO}"
+
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo "$REPO" \
+  --body "projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL}/providers/${PROVIDER}"
+gh variable set GCP_DEPLOY_SERVICE_ACCOUNT --repo "$REPO" --body "$SA"
+```
+
+## One-time hosting setup (already done once it's live)
 
 ```sh
 # Create the Hosting site

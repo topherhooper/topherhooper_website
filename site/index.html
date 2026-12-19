@@ -237,10 +237,10 @@
         margin: 0 auto;
         padding: 0;
         width: 100%;
-        max-width: 980px;
+        max-width: 1160px;
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-        gap: clamp(28px, 5vw, 72px);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+        gap: clamp(24px, 3.5vw, 48px);
       }
       /* Each sign leans a little and rocks on its stake. */
       .signs li {
@@ -252,6 +252,11 @@
         --tilt: 1.6deg;
         animation-duration: 8.5s;
         animation-delay: -3s;
+      }
+      .signs li:nth-child(3n) {
+        --tilt: -1.1deg;
+        animation-duration: 9.2s;
+        animation-delay: -5.5s;
       }
       @keyframes rock {
         from {
@@ -336,8 +341,14 @@
       .sign:hover .go {
         transform: translateX(4px);
       }
+      .sign.is-www .go {
+        background: #11606b;
+      }
       .sign.is-quorum .go {
         background: #5e367c;
+      }
+      .sign.is-garden .go {
+        background: #3b5e27;
       }
 
       /* The bed sits in front of the stakes; the footer line is written on the soil. */
@@ -451,6 +462,97 @@
               <span>
                 <span class="name">Quorum</span>
                 <span class="what">Find a time that works.</span>
+              </span>
+              <span class="go" aria-hidden="true">→</span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a class="sign is-garden" href="https://garden.topherhooper.com/">
+            <svg viewBox="0 0 600 360" role="img" aria-label="Raised garden beds filled with herbs, flowers, vegetables and fresh seedlings under a row of twelve months">
+              <rect width="600" height="360" fill="#2b471e"/>
+              <path d="M0 82H600" stroke="#3f6b2d" stroke-width="2"/>
+              <g>
+                <rect x="44" y="24" width="36" height="28" rx="7" fill="#fbfbf9" opacity="0.14"/>
+                <rect x="88" y="24" width="36" height="28" rx="7" fill="#fbfbf9" opacity="0.14"/>
+                <rect x="132" y="24" width="36" height="28" rx="7" fill="#6cc3cf" opacity="0.35"/>
+                <rect x="176" y="24" width="36" height="28" rx="7" fill="#9cc77e" opacity="0.55"/>
+                <rect x="220" y="24" width="36" height="28" rx="7" fill="#ffd77a"/>
+                <rect x="264" y="24" width="36" height="28" rx="7" fill="#9cc77e" opacity="0.65"/>
+                <rect x="308" y="24" width="36" height="28" rx="7" fill="#e8662c" opacity="0.5"/>
+                <rect x="352" y="24" width="36" height="28" rx="7" fill="#e8662c" opacity="0.5"/>
+                <rect x="396" y="24" width="36" height="28" rx="7" fill="#e3b93a" opacity="0.55"/>
+                <rect x="440" y="24" width="36" height="28" rx="7" fill="#e3b93a" opacity="0.4"/>
+                <rect x="484" y="24" width="36" height="28" rx="7" fill="#fbfbf9" opacity="0.14"/>
+                <rect x="528" y="24" width="36" height="28" rx="7" fill="#fbfbf9" opacity="0.14"/>
+                <circle cx="238" cy="38" r="5" fill="#2b471e"/>
+                <rect x="217" y="21" width="42" height="34" rx="9" fill="none" stroke="#ffd77a" stroke-width="2.5"/>
+              </g>
+              <g font-family="Familjen Grotesk, Arial, sans-serif" font-weight="700" font-size="13" fill="#bcdc9c" text-anchor="middle">
+                <text x="62" y="72">J</text><text x="106" y="72">F</text><text x="150" y="72">M</text><text x="194" y="72">A</text>
+                <text x="238" y="72" fill="#ffd77a">M</text><text x="282" y="72">J</text><text x="326" y="72">J</text><text x="370" y="72">A</text>
+                <text x="414" y="72">S</text><text x="458" y="72">O</text><text x="502" y="72">N</text><text x="546" y="72">D</text>
+              </g>
+              <!-- Garden path -->
+              <rect x="282" y="96" width="36" height="240" rx="18" fill="#f3e3c2" opacity="0.22"/>
+              <rect x="44" y="202" width="512" height="28" rx="14" fill="#f3e3c2" opacity="0.22"/>
+              <!-- Bed 1: leafy greens & herbs -->
+              <rect x="44" y="98" width="222" height="90" rx="10" fill="#8a5a34"/>
+              <rect x="52" y="106" width="206" height="74" rx="6" fill="#3d2b20"/>
+              <g>
+                <circle cx="84" cy="128" r="14" fill="#4f8038"/><circle cx="80" cy="125" r="9" fill="#6f9a4c"/><circle cx="87" cy="130" r="6" fill="#9cc77e"/>
+                <circle cx="122" cy="128" r="13" fill="#4f8038"/><circle cx="119" cy="125" r="8" fill="#6f9a4c"/><circle cx="125" cy="130" r="5" fill="#9cc77e"/>
+                <circle cx="160" cy="128" r="14" fill="#4f8038"/><circle cx="157" cy="125" r="9" fill="#9cc77e"/>
+                <circle cx="198" cy="128" r="12" fill="#6f9a4c"/><circle cx="195" cy="125" r="7" fill="#9cc77e"/>
+                <circle cx="234" cy="128" r="13" fill="#4f8038"/><circle cx="232" cy="125" r="8" fill="#6f9a4c"/>
+                <circle cx="84" cy="160" r="11" fill="#6f9a4c"/><circle cx="82" cy="158" r="6" fill="#9cc77e"/>
+                <circle cx="122" cy="160" r="13" fill="#4f8038"/><circle cx="119" cy="157" r="8" fill="#9cc77e"/>
+                <circle cx="160" cy="160" r="12" fill="#6f9a4c"/><circle cx="158" cy="158" r="6" fill="#9cc77e"/>
+                <circle cx="198" cy="160" r="14" fill="#4f8038"/><circle cx="196" cy="158" r="8" fill="#6f9a4c"/>
+                <rect x="228" y="148" width="6" height="22" rx="2" fill="#f3e3c2"/>
+              </g>
+              <!-- Bed 2: iris & perennials -->
+              <rect x="334" y="98" width="222" height="90" rx="10" fill="#8a5a34"/>
+              <rect x="342" y="106" width="206" height="74" rx="6" fill="#3d2b20"/>
+              <g>
+                <circle cx="378" cy="134" r="18" fill="#4f8038"/>
+                <circle cx="372" cy="126" r="11" fill="#5e367c"/><circle cx="384" cy="130" r="9" fill="#c3a3e0"/><circle cx="377" cy="139" r="8" fill="#7d4fa3"/><circle cx="375" cy="130" r="3" fill="#e3b93a"/>
+                <circle cx="432" cy="144" r="16" fill="#6f9a4c"/>
+                <circle cx="424" cy="138" r="7" fill="#e86a9c"/><circle cx="439" cy="142" r="8" fill="#e86a9c"/><circle cx="431" cy="152" r="7" fill="#e86a9c"/>
+                <circle cx="424" cy="138" r="2.8" fill="#e3b93a"/><circle cx="439" cy="142" r="3" fill="#e3b93a"/><circle cx="431" cy="152" r="2.8" fill="#e3b93a"/>
+                <circle cx="486" cy="134" r="17" fill="#4f8038"/>
+                <circle cx="480" cy="127" r="9" fill="#fbfbf9"/><circle cx="494" cy="132" r="8" fill="#fbfbf9"/><circle cx="484" cy="142" r="9" fill="#fbfbf9"/>
+                <circle cx="480" cy="127" r="3.4" fill="#e3b93a"/><circle cx="494" cy="132" r="3" fill="#e3b93a"/><circle cx="484" cy="142" r="3.4" fill="#e3b93a"/>
+                <circle cx="526" cy="154" r="11" fill="#6f9a4c"/><circle cx="525" cy="151" r="6" fill="#c3a3e0"/><circle cx="525" cy="151" r="2.2" fill="#e3b93a"/>
+              </g>
+              <!-- Bed 3: marigolds & tomatoes -->
+              <rect x="44" y="244" width="222" height="90" rx="10" fill="#8a5a34"/>
+              <rect x="52" y="252" width="206" height="74" rx="6" fill="#3d2b20"/>
+              <g>
+                <circle cx="88" cy="288" r="22" fill="#4f8038"/>
+                <circle cx="80" cy="280" r="8" fill="#e8662c"/><circle cx="96" cy="286" r="9" fill="#e8662c"/><circle cx="84" cy="297" r="7" fill="#b4471a"/>
+                <circle cx="148" cy="290" r="20" fill="#6f9a4c"/>
+                <circle cx="141" cy="282" r="7" fill="#e3b93a"/><circle cx="156" cy="285" r="8" fill="#e8662c"/><circle cx="148" cy="298" r="7" fill="#e3b93a"/>
+                <circle cx="210" cy="288" r="22" fill="#4f8038"/>
+                <circle cx="203" cy="281" r="9" fill="#e8662c"/><circle cx="219" cy="288" r="8" fill="#b4471a"/><circle cx="207" cy="297" r="7" fill="#e8662c"/>
+              </g>
+              <!-- Bed 4: neat seedling rows + planned spot -->
+              <rect x="334" y="244" width="222" height="90" rx="10" fill="#8a5a34"/>
+              <rect x="342" y="252" width="206" height="74" rx="6" fill="#3d2b20"/>
+              <g>
+                <path d="M358 274H532" stroke="#523a2c" stroke-width="4" stroke-linecap="round"/>
+                <path d="M358 304H532" stroke="#523a2c" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="378" cy="274" r="6" fill="#9cc77e"/><circle cx="418" cy="274" r="7" fill="#9cc77e"/><circle cx="458" cy="274" r="6" fill="#9cc77e"/><circle cx="498" cy="274" r="8" fill="#6f9a4c"/>
+                <circle cx="378" cy="304" r="7" fill="#9cc77e"/><circle cx="418" cy="304" r="6" fill="#9cc77e"/>
+                <rect x="444" y="290" width="28" height="28" rx="8" fill="#ffd77a" opacity="0.2" stroke="#ffd77a" stroke-width="2" stroke-dasharray="4 3"/>
+                <path d="M458 298V310M452 304H464" stroke="#ffd77a" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="498" cy="304" r="7" fill="#9cc77e"/>
+              </g>
+            </svg>
+            <span class="label">
+              <span>
+                <span class="name">Garden</span>
+                <span class="what">Plan a garden for the year.</span>
               </span>
               <span class="go" aria-hidden="true">→</span>
             </span>

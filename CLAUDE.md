@@ -1,7 +1,8 @@
 # Working in this repo
 
 See `README.md` for what the page is, how sign-in works and how to deploy it. Everything goes
-through a PR; merging does not deploy.
+through a PR; merging deploys automatically via `.github/workflows/deploy.yml` (once the
+one-time WIF setup in `README.md` is provisioned).
 
 ## What the topherhooper.com sites share
 
@@ -31,9 +32,8 @@ How to make such a change:
    three repos are sibling folders on Topher's PC.
 2. Look at all four at desktop width and at 375px.
 3. Say in each PR or commit which other repos carry the same change.
-4. Land all three. Merging deploys Play and Quorum only. Home needs
-   `npx firebase-tools deploy --only hosting:topherhooper-home`; Garden needs
-   `node scripts/cloud.mjs deploy`.
+4. Land all three. Merging deploys Play and Quorum via Cloud Build, and Home via GitHub
+   Actions (`.github/workflows/deploy.yml`); Garden needs `node scripts/cloud.mjs deploy`.
 
 Differences that are meant: Home has no site name in its bar (its title is right below), and
 its signed-in pill is `.account` where the others use `.topbar-user`. Home and Garden have no
