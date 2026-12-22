@@ -1,7 +1,7 @@
 // The full family tree, for the people on its list: the family page, drawn from the private
 // database instead of data.js. See private.js. family.js waits for `data`.
 import { onAccount } from '/account.js';
-import { forget, fullData, people, savePeople } from './private.js';
+import { forget, fullData, people, savePeople } from './private.js?2';
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => {

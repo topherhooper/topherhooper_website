@@ -3,11 +3,11 @@
 // page is drawn from the private database instead (full.js), which can add one more tree: JOIN.
 import { onAccount } from '/account.js';
 import { PUFF, PUFF_R, curve, figure, foliage, limb, rnd, seed, twigs, wash } from './paint.js';
-import { forget, mayOpen } from './private.js';
+import { forget, mayOpen } from './private.js?2';
 
 const $ = (id) => document.getElementById(id);
 const FULL = document.body.classList.contains('full');
-const { PEOPLE, KIN, PLACES, STORIES, WHY, JOIN } = await (FULL ? import('./full.js').then((m) => m.data) : import('./data.js'));
+const { PEOPLE, KIN, PLACES, STORIES, WHY, JOIN } = await (FULL ? import('./full.js?2').then((m) => m.data) : import('./data.js'));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -546,6 +546,7 @@ addEventListener('resize', () => {
 if (JOIN && !location.hash) history.replaceState(null, '', `#${JOIN.id}`); // the full tree opens on the whole family
 go();
 arrived = true;
+document.documentElement.dataset.family = 'ready'; // for guard.js
 
 /* The full tree, living people included, is for people on its list. See private.js. */
 let turn = 0;
