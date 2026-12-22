@@ -33,7 +33,7 @@ before(async () => {
   if (skip) return;
   for (const [path, fields] of [
     ['/tree/info', { updated: { stringValue: 'today' } }],
-    ['/tree/page', { html: { stringValue: '<!doctype html>' } }],
+    ['/tree/data', { json: { stringValue: '{}' } }],
     ['/access/owner', { email: { stringValue: 'owner@example.com' } }],
     ['/access/people', list('cousin@example.com')],
   ])
@@ -41,18 +41,18 @@ before(async () => {
 });
 
 test('the owner and people on the list can open the tree', { skip }, async () => {
-  for (const who of [owner, cousin]) for (const doc of ['/tree/info', '/tree/page']) assert.equal(await call(who, 'GET', doc), 200);
+  for (const who of [owner, cousin]) for (const doc of ['/tree/info', '/tree/data']) assert.equal(await call(who, 'GET', doc), 200);
 });
 test('nobody else can', { skip }, async () => {
   for (const who of [null, stranger, as('cousin@example.com', false), as('owner@example.com', false)])
-    for (const doc of ['/tree/info', '/tree/page', '/tree', '/access/people', '/access/owner', '/access'])
+    for (const doc of ['/tree/info', '/tree/data', '/tree', '/access/people', '/access/owner', '/access'])
       assert.equal(await call(who, 'GET', doc), 403, doc);
 });
 test('nobody can change the tree or the owner from the page', { skip }, async () => {
   for (const who of [null, stranger, cousin, owner]) {
-    for (const doc of ['/tree/page', '/tree/more', '/access/owner', '/access/other'])
+    for (const doc of ['/tree/data', '/tree/more', '/access/owner', '/access/other'])
       assert.equal(await call(who, 'PATCH', doc, { email: { stringValue: 'x@example.com' } }), 403, doc);
-    assert.equal(await call(who, 'DELETE', '/tree/page'), 403);
+    assert.equal(await call(who, 'DELETE', '/tree/data'), 403);
     assert.equal(await call(who, 'DELETE', '/access/people'), 403);
   }
 });
@@ -67,9 +67,9 @@ test('only the owner sees and edits the list', { skip }, async () => {
 });
 test('adding someone lets them in, and removing them shuts them out', { skip }, async () => {
   assert.equal(await call(owner, 'PATCH', '/access/people', list('stranger@example.com')), 200);
-  assert.equal(await call(stranger, 'GET', '/tree/page'), 200);
-  assert.equal(await call(cousin, 'GET', '/tree/page'), 403);
+  assert.equal(await call(stranger, 'GET', '/tree/data'), 200);
+  assert.equal(await call(cousin, 'GET', '/tree/data'), 403);
   assert.equal(await call(owner, 'PATCH', '/access/people', list()), 200);
-  assert.equal(await call(stranger, 'GET', '/tree/page'), 403);
+  assert.equal(await call(stranger, 'GET', '/tree/data'), 403);
   assert.equal(await call(owner, 'PATCH', '/access/people', list('cousin@example.com')), 200);
 });

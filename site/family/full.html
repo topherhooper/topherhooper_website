@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Full family tree · topherhooper.com</title>
+    <meta name="description" content="The people we come from, as a grove of painted trees." />
+    <meta name="theme-color" content="#fbf7ea" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="/style/field-notes.css" />
     <link rel="stylesheet" href="/style/topbar.css" />
     <link rel="stylesheet" href="/family/family.css" />
@@ -23,24 +27,49 @@
       <div class="account" id="account"></div>
     </div>
 
-    <main>
-      <div class="bar">
-        <a href="/family/">← All the trees</a>
-        <h1>Full family tree</h1>
+    <p id="say" role="status">Opening the tree…</p>
+
+    <main id="home" hidden>
+      <header>
+        <h1>Family</h1>
+        <p>Everyone, living relatives too. Tap a tree to meet them.</p>
         <button id="share" type="button" aria-expanded="false" aria-controls="people" hidden>Who can see it</button>
+        <section id="people" hidden>
+          <p>These people can open the full tree when they sign in with Google. You always can.</p>
+          <ul id="list"></ul>
+          <form id="add">
+            <label for="email">Add someone by email</label>
+            <input id="email" type="email" required maxlength="200" autocomplete="off" />
+            <button>Add</button>
+          </form>
+          <p id="saved" role="status"></p>
+        </section>
+      </header>
+      <div id="grove">
+        <div id="scene">
+          <canvas id="ground"></canvas>
+          <ul id="trees"></ul>
+          <svg id="figures" width="1" height="1" aria-hidden="true"></svg>
+        </div>
       </div>
-      <section id="people" hidden>
-        <p>These people can open the full tree when they sign in with Google. You always can.</p>
-        <ul id="list"></ul>
-        <form id="add">
-          <label for="email">Add someone by email</label>
-          <input id="email" type="email" required maxlength="200" autocomplete="off" />
-          <button>Add</button>
-        </form>
-        <p id="saved" role="status"></p>
-      </section>
-      <p id="say" role="status">Opening the tree…</p>
+      <noscript><p class="note">The trees are drawn by a script, so this page needs JavaScript.</p></noscript>
     </main>
-    <script type="module" src="/family/full.js"></script>
+
+    <main id="open" hidden>
+      <div class="bar">
+        <a id="back" href="#">← All the trees</a>
+        <h1 id="title"></h1>
+        <button id="all" type="button">Show everyone</button>
+      </div>
+      <div class="inside-tree">
+        <div id="box" tabindex="0" role="region" aria-labelledby="title"><div id="plane"></div></div>
+        <aside id="card" hidden>
+          <button id="close" type="button" aria-label="Close">×</button>
+          <div id="about"></div>
+        </aside>
+      </div>
+      <p class="note">Older generations are to the left. The paler a limb, the less certain the link.</p>
+    </main>
+    <script type="module" src="/family/family.js"></script>
   </body>
 </html>

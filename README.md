@@ -48,9 +48,10 @@ starts at its own youngest person. The same goes for comments, commit messages a
 ### The full tree, for relatives
 
 `/family/full` opens the whole tree, living people included, for people on a list. None of it is in
-this repo. The tree is one HTML page in a private Firestore database named `family`, in the same
-Google Cloud project as sign-in, and `firestore.rules` gives it only to a signed-in, verified email
-that is on the list. The owner of the tree edits the list on that page, under "Who can see it".
+this repo. It is the same page as `/family`, drawn by the same `family.js`, but its data comes from a
+private Firestore database named `family` instead of `data.js`: one JSON document in the same shape,
+which may add `JOIN`, a tree that joins the others. The database is in the same Google Cloud project
+as sign-in, and `firestore.rules` gives it only to a signed-in, verified email that is on the list. The owner of the tree edits the list on that page, under "Who can see it".
 
 `site/family/private.js` makes the page's few calls to the database, with no Firebase database SDK.
 `scripts/family.mjs` does the rest from a computer signed in to `gcloud`: `create`, `rules` and

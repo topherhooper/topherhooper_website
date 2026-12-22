@@ -170,6 +170,7 @@ body.inside {
 .bar a,
 .bar button,
 #full,
+#share,
 #people button {
   flex: none;
   padding: 0.4rem 0.9rem;
@@ -184,6 +185,7 @@ body.inside {
 .bar a:hover,
 .bar button:hover,
 #full:hover,
+#share:hover,
 #people button:hover {
   border-color: #5e367c;
 }
@@ -420,25 +422,10 @@ body.inside {
 }
 
 /* The full tree, for the people on its list */
-#full {
+#full,
+#share {
   display: inline-block;
   margin-top: 12px;
-}
-.full {
-  display: flex;
-  flex-direction: column;
-  height: 100svh;
-}
-.full main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.full iframe {
-  flex: 1;
-  width: 100%;
-  border: 0;
 }
 #say {
   margin: 12vh auto;
@@ -498,4 +485,23 @@ body.inside {
 #people #saved {
   min-height: 1.5em;
   margin: 8px 0 0;
+}
+
+/* The tree that joins the others: the children stand on its trunk, and open it from the grove. */
+#trees .kids .hit {
+  bottom: -6px;
+}
+#trees .kids .names {
+  top: 12px;
+}
+.kid {
+  position: absolute;
+  transform: translate(-50%, -102px);
+  white-space: nowrap;
+  font: 600 13.5px/1.2 var(--font-display);
+  text-shadow: 0 0 5px #fbf6ea, 0 0 5px #fbf6ea, 0 0 10px #fbf6ea;
+  pointer-events: none;
+}
+.kid.low {
+  transform: translate(-50%, 28px);
 }
