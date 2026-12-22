@@ -26,7 +26,8 @@ async function token() {
 }
 export const forget = () => (held = null);
 
-async function call(path, options = {}) {
+/** The database's answer, or null for someone it refuses and for what is not there. */
+async function ask(path, options = {}) {
   const key = await token();
   if (!key) return null;
   const res = await fetch(`${API}${DOCS}/${path}`, {
@@ -36,8 +37,12 @@ async function call(path, options = {}) {
   });
   if (res.status === 403 || res.status === 404) return null; // not on the list, or not there
   if (!res.ok) throw new Error(`database ${res.status}`);
-  return (await res.json()).fields ?? {};
+  return res.json();
 }
+const call = async (path, options) => {
+  const doc = await ask(path, options);
+  return doc && (doc.fields ?? {});
+};
 
 /** Whether this person may open the full tree. */
 export const mayOpen = async () => (await call('tree/info')) !== null;
@@ -54,3 +59,38 @@ export const savePeople = async (list) =>
       body: JSON.stringify({ fields: { emails: { arrayValue: { values: list.map((e) => ({ stringValue: e })) } } } }),
     }),
   );
+
+/* ---- The invite link: a secret code in the link lets whoever has it add themselves. ---- */
+
+const text = (code) => ({ fields: { code: { stringValue: code } } });
+/** The code of the invite link that is on, or null. Only the tree's owner can read it. */
+export const invite = async () => (await call('access/invite'))?.code?.stringValue ?? null;
+/** Turn the invite link on with a new code, which ends any link sent before. */
+export async function newInvite() {
+  const code = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
+  return (await call('access/invite', { method: 'PATCH', body: JSON.stringify(text(code)) }))?.code?.stringValue ?? null;
+}
+export const endInvite = async () => (await ask('access/invite', { method: 'DELETE' })) !== null;
+/** The emails of the people who came by an invite link. Null for everyone but the owner. */
+export async function joined() {
+  const all = await ask('joined?pageSize=300');
+  return all && (all.documents ?? []).map((d) => decodeURIComponent(d.name.split('/').pop()));
+}
+export const unjoin = async (email) => (await ask(`joined/${encodeURIComponent(email)}`, { method: 'DELETE' })) !== null;
+/** Use an invite code: add the person who is signed in. False if the code is not the one that is on. */
+export async function join(code) {
+  const key = await token();
+  if (!key) return false;
+  // The database only lets someone in under the email of their own sign-in, in lower case.
+  const { email } = JSON.parse(atob(key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  if (!email) return false;
+  const res = await fetch(`${API}${DOCS}/joined?documentId=${encodeURIComponent(email.toLowerCase())}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(text(code)),
+  });
+  if (res.status === 409) return true; // already in
+  if (res.status === 403) return false;
+  if (!res.ok) throw new Error(`database ${res.status}`);
+  return true;
+}

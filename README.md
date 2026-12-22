@@ -51,7 +51,13 @@ starts at its own youngest person. The same goes for comments, commit messages a
 this repo. It is the same page as `/family`, drawn by the same `family.js`, but its data comes from a
 private Firestore database named `family` instead of `data.js`: one JSON document in the same shape,
 which may add `JOIN`, a tree that joins the others. The database is in the same Google Cloud project
-as sign-in, and `firestore.rules` gives it only to a signed-in, verified email that is on the list. The owner of the tree edits the list on that page, under "Who can see it".
+as sign-in, and `firestore.rules` gives it only to a signed-in, verified email that is on the list. The owner of the tree edits the list on that page, under Share.
+
+The owner can also turn on an invite link there. The link carries a long random code, kept in the
+database where only the owner can read it. Someone who opens the link and signs in adds themselves
+under their own email, which the rules allow only with the code that is on at that moment. They stay
+until the owner removes them; turning the link off stops new people only. A change to
+`firestore.rules` is live only after `node scripts/family.mjs rules`.
 
 Beside the trees, the full tree has four more pages, reached from a row of links under the top bar:
 Stories, Moves (why each family moved), Map (where everyone was in a chosen year) and Lifetimes.

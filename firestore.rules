@@ -6,6 +6,9 @@ rules_version = '2';
 //   tree/info, tree/data   the tree. Written only by scripts/family.mjs.
 //   access/people          { emails: [...] }  who may open it. The owner edits it on the page.
 //   access/owner           { email }          whose tree it is. Set by scripts/family.mjs.
+//   access/invite          { code }           the invite link's secret, while the owner has one on.
+//   joined/<email>         { code }           someone who came by the invite link. They make it
+//                                             themselves, and only with the code that is on now.
 //
 // Emails are stored in lower case. Nothing here names anyone, because this repo is public.
 service cloud.firestore {
@@ -23,8 +26,12 @@ service cloud.firestore {
       return known() && email() in get(/databases/$(database)/documents/access/people).data.emails;
     }
 
+    function joined() {
+      return known() && exists(/databases/$(database)/documents/joined/$(email()));
+    }
+
     match /tree/{part} {
-      allow get: if owner() || invited();
+      allow get: if owner() || invited() || joined();
     }
     match /access/people {
       allow get: if owner();
@@ -32,6 +39,23 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['emails'])
         && request.resource.data.emails is list
         && request.resource.data.emails.size() <= 200;
+    }
+    // The invite link. Its code is long enough not to be guessed, and deleting it turns the link off.
+    match /access/invite {
+      allow get, delete: if owner();
+      allow create, update: if owner()
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string
+        && request.resource.data.code.size() >= 20
+        && request.resource.data.code.size() <= 64;
+    }
+    // Someone with the link adds themselves, under their own email and nobody else's. They stay
+    // after the link is turned off or changed, until the owner removes them.
+    match /joined/{who} {
+      allow create: if known() && who == email()
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code == get(/databases/$(database)/documents/access/invite).data.code;
+      allow list, delete: if owner();
     }
   }
 }

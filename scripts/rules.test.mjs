@@ -28,6 +28,11 @@ const ADMIN = 'owner'; // the emulator's word for "skip the rules"
 const owner = as('owner@example.com');
 const cousin = as('Cousin@Example.com'); // the list holds lower case; Google may not
 const stranger = as('stranger@example.com');
+const guest = as('Guest@Example.com');
+const CODE = 'a-long-code-nobody-could-guess';
+const code = (c) => ({ code: { stringValue: c } });
+/** Join by the invite link: make joined/<email>, as the page does. */
+const join = (who, email, c) => call(who, 'POST', `/joined?documentId=${encodeURIComponent(email)}`, code(c));
 
 before(async () => {
   if (skip) return;
@@ -72,4 +77,46 @@ test('adding someone lets them in, and removing them shuts them out', { skip }, 
   assert.equal(await call(owner, 'PATCH', '/access/people', list()), 200);
   assert.equal(await call(stranger, 'GET', '/tree/data'), 403);
   assert.equal(await call(owner, 'PATCH', '/access/people', list('cousin@example.com')), 200);
+});
+
+test('only the owner makes, sees and ends the invite link', { skip }, async () => {
+  for (const who of [null, stranger, cousin]) {
+    assert.equal(await call(who, 'PATCH', '/access/invite', code(CODE)), 403);
+    assert.equal(await call(who, 'GET', '/access/invite'), 403);
+    assert.equal(await call(who, 'DELETE', '/access/invite'), 403);
+  }
+  assert.equal(await call(owner, 'PATCH', '/access/invite', code('short')), 403);
+  assert.equal(await call(owner, 'PATCH', '/access/invite', { ...code(CODE), other: { stringValue: 'x' } }), 403);
+  assert.equal(await call(owner, 'PATCH', '/access/invite', code(CODE)), 200);
+  assert.equal(await call(owner, 'GET', '/access/invite'), 200);
+});
+test('the invite link lets in whoever has it, under their own email only', { skip }, async () => {
+  assert.equal(await call(guest, 'GET', '/tree/data'), 403);
+  assert.equal(await join(guest, 'guest@example.com', 'a-wrong-code-that-is-long-enough'), 403);
+  assert.equal(await join(guest, 'guest@example.com', ''), 403);
+  assert.equal(await join(guest, 'someone-else@example.com', CODE), 403);
+  assert.equal(await join(null, 'guest@example.com', CODE), 403);
+  assert.equal(await join(as('guest@example.com', false), 'guest@example.com', CODE), 403);
+  assert.equal(await call(guest, 'PATCH', '/joined/guest@example.com', { ...code(CODE), more: { stringValue: 'x' } }), 403);
+  assert.equal(await join(guest, 'guest@example.com', CODE), 200);
+  for (const doc of ['/tree/info', '/tree/data']) assert.equal(await call(guest, 'GET', doc), 200);
+  assert.equal(await call(stranger, 'GET', '/tree/data'), 403);
+  // They cannot see the list, the link, or who else joined, and cannot change their own entry.
+  for (const doc of ['/access/people', '/access/invite', '/joined', '/joined/guest@example.com']) assert.equal(await call(guest, 'GET', doc), 403, doc);
+  assert.equal(await call(guest, 'PATCH', '/joined/guest@example.com', code(CODE)), 403);
+  assert.equal(await call(guest, 'DELETE', '/joined/guest@example.com'), 403);
+});
+test('the owner sees who joined and can remove them; turning the link off stops new people only', { skip }, async () => {
+  assert.equal(await call(owner, 'GET', '/joined'), 200);
+  assert.equal(await call(owner, 'DELETE', '/access/invite'), 200);
+  assert.equal(await call(guest, 'GET', '/tree/data'), 200); // already in
+  assert.equal(await join(stranger, 'stranger@example.com', CODE), 403);
+  assert.equal(await join(stranger, 'stranger@example.com', ''), 403);
+  assert.equal(await call(owner, 'DELETE', '/joined/guest@example.com'), 200);
+  assert.equal(await call(guest, 'GET', '/tree/data'), 403);
+  assert.equal(await join(guest, 'guest@example.com', CODE), 403); // the old link no longer works
+  // A new link has a new code.
+  assert.equal(await call(owner, 'PATCH', '/access/invite', code(`${CODE}-2`)), 200);
+  assert.equal(await join(guest, 'guest@example.com', CODE), 403);
+  assert.equal(await call(owner, 'DELETE', '/access/invite'), 200);
 });
