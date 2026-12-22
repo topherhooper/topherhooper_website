@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="/style/field-notes.css" />
     <link rel="stylesheet" href="/style/topbar.css" />
-    <link rel="stylesheet" href="/family/family.css?2" />
+    <link rel="stylesheet" href="/family/family.css?3" />
   </head>
   <body class="full">
     <div class="topbar">
@@ -31,6 +31,7 @@
 
     <main id="home" hidden>
       <header>
+        <nav class="pages" aria-label="The full tree"></nav>
         <h1>Family</h1>
         <p>Everyone, living relatives too. Tap a tree to meet them.</p>
         <button class="share" type="button" hidden>Share</button>
@@ -46,6 +47,7 @@
     </main>
 
     <main id="open" hidden>
+      <nav class="pages" aria-label="The full tree"></nav>
       <div class="bar">
         <a id="back" href="#">← All the trees</a>
         <h1 id="title"></h1>
@@ -61,6 +63,11 @@
       </div>
       <p class="note">Older generations are to the left. The paler a limb, the less certain the link.</p>
     </main>
+    <main id="more" hidden>
+      <nav class="pages" aria-label="The full tree"></nav>
+      <div id="page"></div>
+    </main>
+
     <dialog id="people" aria-labelledby="people-title">
       <h2 id="people-title">Share the full tree</h2>
       <p>These people can open the full tree when they sign in with Google. You always can.</p>
@@ -78,8 +85,8 @@
       </div>
     </dialog>
 
-    <!-- The ?2 gets past copies of these files that browsers saved before they were set to be checked on every visit. -->
+    <!-- The ?3 gets past copies of these files that browsers saved before they were set to be checked on every visit. -->
     <script src="/family/guard.js"></script>
-    <script type="module" src="/family/family.js?2"></script>
+    <script type="module" src="/family/family.js?3"></script>
   </body>
 </html>

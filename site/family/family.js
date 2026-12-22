@@ -443,12 +443,55 @@ function card() {
 
 /* ---- Getting around. The address says what is open, so Back and shared links work. ---- */
 
+// The full tree has more pages beside the trees (more.js), and a row of links between them all.
+const more = FULL ? (await import('./more.js')).pages({ PEOPLE, PLACES, STORIES, WHY, TREES, JOIN, by, treeOf, esc, years, parts, HOW, link }) : {};
+const LINKS = [[JOIN?.id, 'Tree'], ...Object.entries(more).map(([id, page]) => [id, page.name])];
+// Each page is drawn once and kept, and remembers how far down it was read, so Back from a person
+// returns to the same story. Following a link to a page starts it from the top.
+const read = {};
+let reading = null;
+addEventListener('scroll', () => reading && (read[reading] = scrollY), { passive: true });
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (a) delete read[a.hash.slice(1)];
+});
+function links(now) {
+  for (const nav of document.querySelectorAll('.pages')) {
+    nav.innerHTML = LINKS.map(([id, name]) => `<a href="#${id}"${id === now ? ' aria-current="page"' : ''}>${name}</a>`).join('');
+  }
+}
+
 let arrived = false; // false only while the page first loads
 function go() {
   const id = decodeURIComponent(location.hash.slice(1));
+  const page = more[id];
+  reading = null;
+  if ($('more')) $('more').hidden = !page;
+  if (page) {
+    tree = picked = null;
+    $('open').hidden = $('home').hidden = true;
+    document.body.classList.remove('inside');
+    document.title = `${page.name} · topherhooper.com`;
+    links(id);
+    let box;
+    for (const el of $('page').children) {
+      el.hidden = el.dataset.page !== id;
+      if (!el.hidden) box = el;
+    }
+    if (!box) {
+      box = $('page').appendChild(Object.assign(document.createElement('div'), { className: id }));
+      box.dataset.page = id;
+      page.show(box);
+    }
+    page.again?.(box);
+    scrollTo(0, read[id] ?? 0);
+    reading = id;
+    return;
+  }
   // Someone who is in the open tree is shown there, even if a smaller tree has them too.
   const next = ALL.find((t) => t.id === id) ?? (by[id] && (tree && inTree(tree, by[id]) ? tree : treeOf(by[id])));
   const was = tree;
+  if (FULL) links(JOIN.id);
   if (!next) {
     tree = picked = null;
     $('open').hidden = true;
