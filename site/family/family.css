@@ -170,7 +170,7 @@ body.inside {
 .bar a,
 .bar button,
 #full,
-#share,
+.share,
 #people button {
   flex: none;
   padding: 0.4rem 0.9rem;
@@ -185,7 +185,7 @@ body.inside {
 .bar a:hover,
 .bar button:hover,
 #full:hover,
-#share:hover,
+.share:hover,
 #people button:hover {
   border-color: #5e367c;
 }
@@ -406,6 +406,13 @@ body.inside {
   .bar button {
     margin-left: auto;
   }
+  /* Share sits at the end of the title's row. */
+  .bar h1:has(~ .share:not([hidden])) {
+    flex: 1 1 60%;
+  }
+  .bar .share {
+    order: 4;
+  }
   .inside-tree {
     flex-direction: column;
   }
@@ -423,7 +430,7 @@ body.inside {
 
 /* The full tree, for the people on its list */
 #full,
-#share {
+#home .share {
   display: inline-block;
   margin-top: 12px;
 }
@@ -436,14 +443,27 @@ body.inside {
 }
 #people {
   overflow: auto;
-  max-height: 60svh;
-  flex: none;
-  width: min(560px, 100% - 28px);
-  margin: 0 auto 16px;
-  padding: 18px 20px;
+  max-height: 84svh;
+  width: min(520px, 100% - 28px);
+  margin: auto;
+  padding: 20px 22px;
+  border: 0;
   border-radius: 14px;
   background: #fdfcf9;
+  color: inherit;
   box-shadow: 0 8px 24px rgba(42, 28, 61, 0.14);
+}
+#people::backdrop {
+  background: rgba(42, 28, 61, 0.35);
+}
+#people h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+#people .ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 #people p {
   margin: 0 0 10px;

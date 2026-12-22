@@ -14,12 +14,13 @@ export const data = new Promise((resolve) => (give = resolve));
 let given = false;
 let list = [];
 let turn = 0;
+const shares = document.querySelectorAll('.share'); // one on each view, for the tree's owner
 
 onAccount(async (name) => {
   if (given) return location.reload(); // signed out, or in as someone else: nothing of the tree stays
   const mine = ++turn; // someone may sign out, or in as someone else, while this is loading
   forget();
-  $('share').hidden = true;
+  for (const b of shares) b.hidden = true;
   if (name === null) return say('Sign in at the top of the page to open the full tree.');
   say('Opening the tree…');
   try {
@@ -29,7 +30,7 @@ onAccount(async (name) => {
     if (emails) {
       list = emails;
       show();
-      $('share').hidden = false;
+      for (const b of shares) b.hidden = false;
     }
     given = true;
     say('');
@@ -39,7 +40,7 @@ onAccount(async (name) => {
   }
 });
 
-/* ---- Who can see it: for the tree's owner ---- */
+/* ---- Share: who can see it, for the tree's owner ---- */
 
 function show() {
   $('list').replaceChildren(
@@ -76,9 +77,21 @@ async function change(edit, done) {
     busy = false;
   }
 }
-$('share').addEventListener('click', () => {
-  $('people').hidden = !$('people').hidden;
-  $('share').setAttribute('aria-expanded', String(!$('people').hidden));
+for (const b of shares) {
+  b.addEventListener('click', () => {
+    $('saved').textContent = '';
+    $('people').showModal();
+  });
+}
+$('done').addEventListener('click', () => $('people').close());
+$('copy').addEventListener('click', async () => {
+  const link = `${location.origin}/family/full`;
+  try {
+    await navigator.clipboard.writeText(link);
+    $('saved').textContent = 'Copied the link.';
+  } catch {
+    $('saved').textContent = `The link is ${link}`;
+  }
 });
 $('add').addEventListener('submit', async (e) => {
   e.preventDefault();
