@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="/style/field-notes.css" />
     <link rel="stylesheet" href="/style/topbar.css" />
-    <link rel="stylesheet" href="/family/family.css?3" />
+    <link rel="stylesheet" href="/family/family.css?4" />
   </head>
   <body class="full">
     <div class="topbar">
@@ -70,6 +70,17 @@
 
     <dialog id="people" aria-labelledby="people-title">
       <h2 id="people-title">Share the full tree</h2>
+      <section id="invite" aria-labelledby="invite-title">
+        <h3 id="invite-title">Invite link</h3>
+        <p id="invite-say"></p>
+        <div class="ends">
+          <button id="invite-make" type="button" hidden>Make an invite link</button>
+          <button id="invite-send" type="button" hidden>Send the link</button>
+          <button id="invite-copy" type="button" hidden>Copy the link</button>
+          <button id="invite-off" type="button" hidden>Turn it off</button>
+        </div>
+      </section>
+      <h3>Who can open it</h3>
       <p>These people can open the full tree when they sign in with Google. You always can.</p>
       <ul id="list"></ul>
       <form id="add">
@@ -78,15 +89,15 @@
         <button>Add</button>
       </form>
       <p id="saved" role="status"></p>
-      <p>Then send them the link to this page.</p>
+      <p>Someone you add by email can use the invite link or this page’s own link.</p>
       <div class="ends">
-        <button id="copy" type="button">Copy the link</button>
+        <button id="copy" type="button">Copy this page’s link</button>
         <button id="done" type="button">Done</button>
       </div>
     </dialog>
 
-    <!-- The ?3 gets past copies of these files that browsers saved before they were set to be checked on every visit. -->
+    <!-- The ?4 gets past copies of these files that browsers saved before they were set to be checked on every visit. -->
     <script src="/family/guard.js"></script>
-    <script type="module" src="/family/family.js?3"></script>
+    <script type="module" src="/family/family.js?4"></script>
   </body>
 </html>
