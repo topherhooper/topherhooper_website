@@ -22,8 +22,10 @@ const FIRESTORE = 'https://firestore.googleapis.com/v1';
 const RULES = 'https://firebaserules.googleapis.com/v1';
 const LIMIT = 1_000_000; // Firestore's largest document is 1 MiB
 
+// Only the first line is the token: on Windows, a script set to run in every command prompt can
+// print more after it.
 let cached;
-const token = () => (cached ??= execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim());
+const token = () => (cached ??= execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim().split(/\r?\n/)[0].trim());
 async function api(method, url, body) {
   const res = await fetch(url, {
     method,
