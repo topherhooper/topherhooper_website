@@ -5,7 +5,7 @@
 //   node scripts/family.mjs create          make the "family" database (once)
 //   node scripts/family.mjs rules           publish firestore.rules
 //   node scripts/family.mjs owner <email>   whose tree it is: they edit the list on the page
-//   node scripts/family.mjs tree <file>     put the tree in: one HTML file with everything inline
+//   node scripts/family.mjs tree <file>     put the tree in: one JSON file, in the shape of site/family/data.js
 //   node scripts/family.mjs status          what is there now
 //
 // It acts as whoever `gcloud auth login` signed in. No dependencies on purpose. The tree names
@@ -78,13 +78,19 @@ const commands = {
   async tree(file) {
     if (!file) throw new Error('usage: family.mjs tree <file>');
     if (!relative(root, resolve(file)).startsWith('..')) throw new Error('That file is inside this public repo. Keep it somewhere else.');
-    const html = readFileSync(file, 'utf8');
-    const size = Buffer.byteLength(html);
-    if (!/^\s*<!doctype html>/i.test(html)) throw new Error('That is not an HTML page.');
-    if (size > LIMIT) throw new Error(`The page is ${size} bytes; the most it can be is ${LIMIT}.`);
-    await put('tree/page', { html: { stringValue: html } });
+    const json = readFileSync(file, 'utf8');
+    const size = Buffer.byteLength(json);
+    let data;
+    try {
+      data = JSON.parse(json);
+    } catch {
+      throw new Error('That is not a JSON file.');
+    }
+    for (const part of ['PLACES', 'PEOPLE', 'KIN', 'STORIES', 'WHY']) if (!data[part]) throw new Error(`The file has no ${part}.`);
+    if (size > LIMIT) throw new Error(`The file is ${size} bytes; the most it can be is ${LIMIT}.`);
+    await put('tree/data', { json: { stringValue: json } });
     await put('tree/info', { updated: { timestampValue: new Date().toISOString() } });
-    console.log(`Put the tree in: ${Math.round(size / 1024)} KB.`);
+    console.log(`Put the tree in: ${data.PEOPLE.length} people, ${Math.round(size / 1024)} KB.`);
   },
   async status() {
     const [info, owner, people] = await Promise.all(['tree/info', 'access/owner', 'access/people'].map(read));

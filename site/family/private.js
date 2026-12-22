@@ -41,8 +41,8 @@ async function call(path, options = {}) {
 
 /** Whether this person may open the full tree. */
 export const mayOpen = async () => (await call('tree/info')) !== null;
-/** The full tree, as one HTML page, or null for someone who is not on the list. */
-export const fullTree = async () => (await call('tree/page'))?.html?.stringValue ?? null;
+/** The full tree's data, as JSON in the shape of data.js, or null for someone who is not on the list. */
+export const fullData = async () => (await call('tree/data'))?.json?.stringValue ?? null;
 
 const emails = (doc) => doc && (doc.emails?.arrayValue?.values ?? []).map((v) => v.stringValue);
 /** The emails that may open the tree. Null for everyone but the tree's owner. */

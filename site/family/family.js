@@ -1,11 +1,13 @@
 // The family page: a grove of painted trees, one for each family line. Tapping a tree opens it,
-// with its people along the limbs. Everything shown comes from data.js.
+// with its people along the limbs. Everything shown comes from data.js. On /family/full the same
+// page is drawn from the private database instead (full.js), which can add one more tree: JOIN.
 import { onAccount } from '/account.js';
-import { PEOPLE, KIN, PLACES, STORIES, WHY } from './data.js';
 import { PUFF, PUFF_R, curve, figure, foliage, limb, rnd, seed, twigs, wash } from './paint.js';
 import { forget, mayOpen } from './private.js';
 
 const $ = (id) => document.getElementById(id);
+const FULL = document.body.classList.contains('full');
+const { PEOPLE, KIN, PLACES, STORIES, WHY, JOIN } = await (FULL ? import('./full.js').then((m) => m.data) : import('./data.js'));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -22,8 +24,8 @@ const sure = (p) => {
 };
 const above = (p) => p.parents.reduce((n, q) => n + 1 + above(q), 0);
 const oldest = (p) => Math.min(p.b ?? 9999, ...p.parents.map(oldest));
-const rootOf = (p) => (p.child ? rootOf(by[p.child]) : p);
 const years = (p) => {
+  if (p.when !== undefined) return p.when; // said in words, or left unsaid
   const about = p.ca ? 'about ' : '';
   if (p.b && p.d) return `${about}${p.b}–${p.d}`;
   if (p.b) return `born ${about}${p.b}`;
@@ -42,8 +44,14 @@ const TREES = [
   { id: 'thompson-atterbury', roots: ['ellink', 'eva'], colours: ['#b07a9f', '#c08a62', '#94587f'] },
   { id: 'ettling-schmittknecht', roots: ['peter', 'kathsch'], colours: ['#5f8f6a', '#b7b36a', '#3f7a5c'] },
 ];
-for (const t of TREES) t.people = t.roots.map((id) => by[id]);
-const treeOf = (p) => TREES.find((t) => t.roots.includes(rootOf(p).id));
+// JOIN is a tree of its own, from further down: its limbs lead into the other trees.
+const ALL = JOIN ? [JOIN, ...TREES] : TREES;
+for (const t of ALL) t.people = t.roots.map((id) => by[id]);
+const inTree = (t, p) => {
+  for (let q = p; q; q = by[q.child]) if (t.roots.includes(q.id)) return true;
+  return false;
+};
+const treeOf = (p) => TREES.find((t) => inTree(t, p)) ?? (JOIN && inTree(JOIN, p) ? JOIN : undefined);
 
 /* Foliage is painted once per tree, in four versions, and then stamped wherever it is needed. */
 const KINDS = 4;
@@ -218,7 +226,8 @@ function grove() {
   const list = $('trees');
   list.replaceChildren();
   const [fx, fy, fh] = scene.figures;
-  $('figures').innerHTML = figure(fx, fy + scene.sky, fh, '#b9678f') + figure(fx + fh * 0.55, fy + scene.sky + 3, fh * 0.77, '#6fa596');
+  const [one, two] = JOIN?.kids ?? [];
+  $('figures').innerHTML = figure(fx, fy + scene.sky, fh, '#b9678f', one?.hair) + figure(fx + fh * 0.55, fy + scene.sky + 3, fh * 0.77, '#6fa596', two?.hair);
   const todo = stands.map(([tree, x, y, h]) => {
     const li = document.createElement('li');
     li.style.cssText = `left:${x}px;top:${y}px`;
@@ -231,6 +240,14 @@ function grove() {
       li.classList.add('grown');
     };
   });
+  if (JOIN) {
+    // The two figures open the tree that joins the others.
+    const li = document.createElement('li');
+    li.className = 'kids';
+    li.style.cssText = `left:${Math.min(fx + fh * 0.27, scene.w - 74 / k)}px;top:${fy + scene.sky}px`;
+    li.innerHTML = `<a href="#${JOIN.id}"><span class="hit" style="width:${fh * 1.5}px;height:${fh * 1.1}px"></span><span class="names"><b>${esc(JOIN.sign[0])}</b><small>${esc(JOIN.sign[1])}</small></span></a>`;
+    list.append(li);
+  }
   // One tree at a time, so the page is usable while they are painted.
   const next = () => {
     if (shown !== name) return;
@@ -253,7 +270,7 @@ function layout() {
   const col = small ? 154 : 226;
   const near = small ? 104 : 112; // two parents of one person: their names point away from each other
   const far = small ? 142 : 150;
-  const trunk = small ? 38 : 90;
+  const trunk = tree.kids ? (small ? 40 : 150) : small ? 38 : 90; // room for the children to stand on it
   const places = {};
   let y = 90;
   let deep = 0;
@@ -294,7 +311,7 @@ function draw(keep) {
   let wood = '';
   let html = '';
   for (const { p, g, x, y, low } of Object.values(places)) {
-    const from = p.child ? places[p.child] : { x: fork[0], y: fork[1] };
+    const from = places[p.child] ?? { x: fork[0], y: fork[1] };
     const proof = sure(p);
     const w0 = Math.max(4, 26 * 0.72 ** g);
     const w1 = Math.max(3, 26 * 0.72 ** (g + 1));
@@ -326,7 +343,15 @@ function draw(keep) {
   const run = width - fork[0];
   const trunk = limb(curve([width + 6, fork[1] + 5], [width - run * 0.4, fork[1] + 5], [width - run * 0.6, fork[1]], [fork[0] - 4, fork[1]], 14), 26 + run * 0.12, 27, 'R', run / 180);
   $('plane').style.cssText = `width:${width}px;height:${height}px`;
-  $('plane').innerHTML = `<svg width="${width}" height="${height}" aria-hidden="true">${wood}${trunk}</svg>${html}`;
+  let kids = '';
+  (tree.kids ?? []).forEach((kid, i) => {
+    const gap = run < 100 ? 22 : 38;
+    const x = fork[0] + (run < 100 ? 8 : run * 0.3);
+    kids += figure(x + i * gap, fork[1] - 14 - i * 2, kid.h, kid.dress, kid.hair);
+    // The first name goes above the two of them and the second below, so neither runs off the edge.
+    html += `<span class="kid${i ? ' low' : ''}" style="left:${x + gap / 2}px;top:${fork[1]}px">${esc(kid.name)}</span>`;
+  });
+  $('plane').innerHTML = `<svg width="${width}" height="${height}" aria-hidden="true">${wood}${trunk}${kids}</svg>${html}`;
   // Each clump is its own small canvas: one for the whole tree could be too big for a phone.
   $('plane').prepend(
     ...back.map((s) => {
@@ -348,7 +373,7 @@ function draw(keep) {
   $('all').textContent = everyoneOpen() ? 'Close the branches' : 'Show everyone';
 }
 
-const members = () => PEOPLE.filter((p) => treeOf(p) === tree && p.parents.length);
+const members = () => PEOPLE.filter((p) => inTree(tree, p) && p.parents.length);
 const everyoneOpen = () => members().every((p) => open.has(p.id));
 function startOpen() {
   open = new Set();
@@ -421,7 +446,8 @@ function card() {
 let arrived = false; // false only while the page first loads
 function go() {
   const id = decodeURIComponent(location.hash.slice(1));
-  const next = TREES.find((t) => t.id === id) ?? (by[id] && treeOf(by[id]));
+  // Someone who is in the open tree is shown there, even if a smaller tree has them too.
+  const next = ALL.find((t) => t.id === id) ?? (by[id] && (tree && inTree(tree, by[id]) ? tree : treeOf(by[id])));
   const was = tree;
   if (!next) {
     tree = picked = null;
@@ -444,7 +470,7 @@ function go() {
   if (tree !== next) {
     tree = next;
     startOpen();
-    $('title').textContent = tree.people.map((p) => p.name).join(' and ');
+    $('title').textContent = tree.title ?? tree.people.map((p) => p.name).join(' and ');
     scrollTo(0, 0);
   }
   for (let q = picked && by[picked.child]; q; q = by[q.child]) open.add(q.id);
@@ -517,15 +543,18 @@ addEventListener('resize', () => {
   if (tree) draw(picked?.id);
   else grove();
 });
+if (JOIN && !location.hash) history.replaceState(null, '', `#${JOIN.id}`); // the full tree opens on the whole family
 go();
 arrived = true;
 
 /* The full tree, living people included, is for people on its list. See private.js. */
 let turn = 0;
-onAccount(async (name) => {
-  const mine = ++turn;
-  forget();
-  $('full').hidden = true;
-  const may = name !== null && (await mayOpen().catch(() => false));
-  if (mine === turn) $('full').hidden = !may;
-});
+if ($('full')) {
+  onAccount(async (name) => {
+    const mine = ++turn;
+    forget();
+    $('full').hidden = true;
+    const may = name !== null && (await mayOpen().catch(() => false));
+    if (mine === turn) $('full').hidden = !may;
+  });
+}

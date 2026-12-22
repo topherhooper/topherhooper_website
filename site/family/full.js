@@ -1,46 +1,39 @@
-// The full family tree, for the people on its list. See private.js.
+// The full family tree, for the people on its list: the family page, drawn from the private
+// database instead of data.js. See private.js. family.js waits for `data`.
 import { onAccount } from '/account.js';
-import { forget, fullTree, people, savePeople } from './private.js';
+import { forget, fullData, people, savePeople } from './private.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => {
   $('say').textContent = text;
   $('say').hidden = !text;
 };
+let give;
+/** The tree's data, once someone who may see it has signed in. */
+export const data = new Promise((resolve) => (give = resolve));
+let given = false;
 let list = [];
 let turn = 0;
 
-function close() {
-  document.querySelector('iframe')?.remove();
-  $('share').hidden = true;
-  $('people').hidden = true;
-  $('share').setAttribute('aria-expanded', 'false');
-  $('list').replaceChildren();
-  list = [];
-}
-
 onAccount(async (name) => {
+  if (given) return location.reload(); // signed out, or in as someone else: nothing of the tree stays
   const mine = ++turn; // someone may sign out, or in as someone else, while this is loading
   forget();
-  close();
+  $('share').hidden = true;
   if (name === null) return say('Sign in at the top of the page to open the full tree.');
   say('Opening the tree…');
   try {
-    const [html, emails] = await Promise.all([fullTree(), people()]);
+    const [json, emails] = await Promise.all([fullData(), people()]);
     if (mine !== turn) return;
+    if (!json) return say(emails ? 'The tree has not been added yet.' : 'This account isn’t on the list yet. Ask Topher to add your email.');
     if (emails) {
       list = emails;
       show();
       $('share').hidden = false;
     }
-    if (!html) return say(emails ? 'The tree has not been added yet.' : 'This account isn’t on the list yet. Ask Topher to add your email.');
-    // The tree is a page of its own. The sandbox keeps it apart from this one and its sign-in.
-    const frame = document.createElement('iframe');
-    frame.title = 'Full family tree';
-    frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
-    frame.srcdoc = html;
-    document.querySelector('main').append(frame);
+    given = true;
     say('');
+    give(JSON.parse(json));
   } catch {
     if (mine === turn) say('The tree didn’t open. Check your connection and reload the page.');
   }
