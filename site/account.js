@@ -101,7 +101,8 @@ async function signIn() {
       // Google's settings do not list this origin yet (World Wide War
       // docs/deployment.md, "Sign-in origins"): the full-page sign-in on play. still works.
       code === 'auth/unauthorized-domain' ||
-      code.startsWith('auth/requests-from-referer')
+      code.startsWith('auth/requests-from-referer') ||
+      code.startsWith('auth/permission-denied') // Google's newer wording for the line above
     ) {
       location.assign(fallback); // phones, pop-up blockers, missing origins: a full-page sign-in
     } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
