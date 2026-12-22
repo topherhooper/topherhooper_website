@@ -24,11 +24,24 @@ the Google settings that have to list `topherhooper.com`, are in World Wide War'
 
 The page is one drawn garden: sky, lawn, tall irises, and a flower bed along the bottom. Each
 project is a sign staked in the bed, with its own drawing. Everything is inline SVG in
-`site/index.html`; there are no image files. The colours come from "Field notes", the shared
-palette for topherhooper.com sites (`site/style/field-notes.css`), which was worked out from
+`site/index.html`; there are no image files. The top bar's styles are in
+`site/style/topbar.css`. The colours come from "Field notes", the shared palette for topherhooper.com sites (`site/style/field-notes.css`), which was worked out from
 Topher's photos. The photos are reference, not content: the page does not show them.
 
 Copy is short and in Topher's voice, first person. It does not explain how things work.
+
+## Family tree
+
+`site/family/` is the family tree at topherhooper.com/family. Its data is `site/family/data.js`,
+which is generated elsewhere and copied in: don't edit it by hand.
+
+`family.js` stands the nine trees on the lawn and opens one when it is tapped; `paint.js` holds the
+watercolor brushes. Every shape is seeded, so a tree looks the same on every visit. The address
+after `#` is a tree or a person, so either can be linked to.
+
+This repo is public, so the rule is about the files, not only the page. Nobody living and nobody
+born after 1900 is in them, and nothing says how the family lines join to anyone today: each line
+starts at its own youngest person. The same goes for comments, commit messages and pull requests.
 
 ## Adding a project
 
