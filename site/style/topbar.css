@@ -1,0 +1,120 @@
+/* The top bar. Its sizes and spacing are the ones Play and Quorum get from WorldWideWar
+   packages/site/src/styles.css, and the garden copies too: same width, same padding, the
+   links on the left, who is signed in on the right. Change them together. Only the
+   name-with-the-iris is missing here, because the page's own title is right below. */
+.topbar {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1rem 1rem 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-family: var(--font-text);
+  line-height: 1.45;
+}
+.site-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  margin-right: auto;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: rgba(253, 252, 249, 0.6);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.site-links a {
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  color: #2a1c3d;
+  text-decoration: none;
+}
+.site-links a:hover {
+  background: #fdfcf9;
+}
+.site-links a[aria-current='page'] {
+  background: #5e367c;
+  color: #fff;
+}
+.account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: #fdfcf9;
+  box-shadow:
+    0 1px 2px rgba(42, 28, 61, 0.12),
+    0 10px 26px -10px rgba(42, 28, 61, 0.3);
+  color: #2a1c3d;
+  font-size: 0.92rem;
+}
+.account:empty {
+  display: none;
+}
+.account a {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #d6cbe4;
+  border-radius: 999px;
+  background: #f1ecf7;
+  color: #5e367c;
+  font-weight: 700;
+  text-decoration: none;
+}
+.account a:hover {
+  border-color: #5e367c;
+  background: #eadff5;
+}
+/* The name is the way to the account page, which Play serves. */
+.account a.account-name,
+.account a.account-name:hover {
+  padding: 0;
+  border: 0;
+  border-bottom: 2px dotted #d6cbe4;
+  border-radius: 0;
+  background: none;
+  color: #2a1c3d;
+  font-weight: 400;
+}
+.account a.account-name:hover {
+  border-bottom-color: #5e367c;
+  color: #5e367c;
+}
+/* Signed out there is only the button, so the pill around it steps back. */
+.account:has(> a:only-child) {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.account > a:only-child {
+  border-color: transparent;
+  background: #5e367c;
+  color: #fff;
+}
+/* On a phone, as on the other sites: who is signed in on the right of the first row,
+   the links across the row under it. */
+@media (max-width: 560px) {
+  .topbar {
+    gap: 0.5rem;
+  }
+  .account {
+    order: 1;
+    margin-left: auto;
+    padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+    font-size: 0.8rem;
+    gap: 0.4rem;
+  }
+  .account a {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.8rem;
+  }
+  .site-links {
+    order: 2;
+    width: 100%;
+    margin-right: 0;
+    justify-content: space-between;
+  }
+}
