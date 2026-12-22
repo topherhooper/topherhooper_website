@@ -1,7 +1,9 @@
 // The family page: a grove of painted trees, one for each family line. Tapping a tree opens it,
 // with its people along the limbs. Everything shown comes from data.js.
+import { onAccount } from '/account.js';
 import { PEOPLE, KIN, PLACES, STORIES, WHY } from './data.js';
 import { PUFF, PUFF_R, curve, figure, foliage, limb, rnd, seed, twigs, wash } from './paint.js';
+import { forget, mayOpen } from './private.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -168,7 +170,7 @@ function plant(into, tree, H, zoom) {
 // the room above them for the page's title.
 const SCENES = {
   phone: {
-    w: 412, h: 2080, sky: 112, figures: [350, 478, 44],
+    w: 412, h: 2080, sky: 160, figures: [350, 478, 44],
     at: { 'ayres-rushing': [190, 440, 330], 'hee-yuen': [108, 710, 180], 'hatlen-lundgren': [306, 725, 180], 'leonard-groves': [306, 1010, 190], hooper: [106, 1015, 200], 'thompson-atterbury': [206, 1420, 325], 'reid-reynolds': [106, 1680, 180], 'miller-fox': [306, 1690, 180], 'ettling-schmittknecht': [206, 1990, 235] },
   },
   tablet: {
@@ -517,3 +519,13 @@ addEventListener('resize', () => {
 });
 go();
 arrived = true;
+
+/* The full tree, living people included, is for people on its list. See private.js. */
+let turn = 0;
+onAccount(async (name) => {
+  const mine = ++turn;
+  forget();
+  $('full').hidden = true;
+  const may = name !== null && (await mayOpen().catch(() => false));
+  if (mine === turn) $('full').hidden = !may;
+});

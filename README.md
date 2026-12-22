@@ -20,6 +20,8 @@ settings do not list `topherhooper.com` yet. How it works, and
 the Google settings that have to list `topherhooper.com`, are in World Wide War's
 `docs/deployment.md`, "Shared sign-in" and "Sign-in origins".
 
+`site/account.js` is that sign-in, shared by the front page and the family page.
+
 ## Look
 
 The page is one drawn garden: sky, lawn, tall irises, and a flower bed along the bottom. Each
@@ -42,6 +44,21 @@ after `#` is a tree or a person, so either can be linked to.
 This repo is public, so the rule is about the files, not only the page. Nobody living and nobody
 born after 1900 is in them, and nothing says how the family lines join to anyone today: each line
 starts at its own youngest person. The same goes for comments, commit messages and pull requests.
+
+### The full tree, for relatives
+
+`/family/full` opens the whole tree, living people included, for people on a list. None of it is in
+this repo. The tree is one HTML page in a private Firestore database named `family`, in the same
+Google Cloud project as sign-in, and `firestore.rules` gives it only to a signed-in, verified email
+that is on the list. The owner of the tree edits the list on that page, under "Who can see it".
+
+`site/family/private.js` makes the page's few calls to the database, with no Firebase database SDK.
+`scripts/family.mjs` does the rest from a computer signed in to `gcloud`: `create`, `rules` and
+`owner <email>` once, then `tree <file>` each time the tree changes. Keep that file outside this repo.
+Until that is set up, nobody is on the list and the page shows no way in.
+
+`node --test scripts` checks the rules against the Firestore emulator when one is running; see
+`scripts/rules.test.mjs`.
 
 ## Adding a project
 

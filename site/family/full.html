@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Full family tree · topherhooper.com</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style/field-notes.css" />
+    <link rel="stylesheet" href="/style/topbar.css" />
+    <link rel="stylesheet" href="/family/family.css" />
+  </head>
+  <body class="full">
+    <div class="topbar">
+      <!-- The same links every topherhooper.com site carries; see the note in /index.html. -->
+      <nav class="site-links" aria-label="topherhooper.com">
+        <a href="/">Home</a>
+        <a href="https://play.topherhooper.com/">Play</a>
+        <a href="https://quorum.topherhooper.com/">Quorum</a>
+        <a href="https://garden.topherhooper.com/">Garden</a>
+      </nav>
+      <div class="account" id="account"></div>
+    </div>
+
+    <main>
+      <div class="bar">
+        <a href="/family/">← All the trees</a>
+        <h1>Full family tree</h1>
+        <button id="share" type="button" aria-expanded="false" aria-controls="people" hidden>Who can see it</button>
+      </div>
+      <section id="people" hidden>
+        <p>These people can open the full tree when they sign in with Google. You always can.</p>
+        <ul id="list"></ul>
+        <form id="add">
+          <label for="email">Add someone by email</label>
+          <input id="email" type="email" required maxlength="200" autocomplete="off" />
+          <button>Add</button>
+        </form>
+        <p id="saved" role="status"></p>
+      </section>
+      <p id="say" role="status">Opening the tree…</p>
+    </main>
+    <script type="module" src="/family/full.js"></script>
+  </body>
+</html>

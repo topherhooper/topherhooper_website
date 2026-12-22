@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// Rules for the "family" Firestore database: the full family tree, living people included.
+// Published with: node scripts/family.mjs rules
+//
+//   tree/info, tree/page   the tree. Written only by scripts/family.mjs.
+//   access/people          { emails: [...] }  who may open it. The owner edits it on the page.
+//   access/owner           { email }          whose tree it is. Set by scripts/family.mjs.
+//
+// Emails are stored in lower case. Nothing here names anyone, because this repo is public.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function known() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function owner() {
+      return known() && email() == get(/databases/$(database)/documents/access/owner).data.email;
+    }
+    function invited() {
+      return known() && email() in get(/databases/$(database)/documents/access/people).data.emails;
+    }
+
+    match /tree/{part} {
+      allow get: if owner() || invited();
+    }
+    match /access/people {
+      allow get: if owner();
+      allow create, update: if owner()
+        && request.resource.data.keys().hasOnly(['emails'])
+        && request.resource.data.emails is list
+        && request.resource.data.emails.size() <= 200;
+    }
+  }
+}
