@@ -53,6 +53,12 @@ private Firestore database named `family` instead of `data.js`: one JSON documen
 which may add `JOIN`, a tree that joins the others. The database is in the same Google Cloud project
 as sign-in, and `firestore.rules` gives it only to a signed-in, verified email that is on the list. The owner of the tree edits the list on that page, under "Who can see it".
 
+Beside the trees, the full tree has four more pages, reached from a row of links under the top bar:
+Stories, Moves (why each family moved), Map (where everyone was in a chosen year) and Lifetimes.
+`site/family/more.js` draws them from the same private data. They are addresses on the same page
+(`/family/full#stories`), so they sit behind the same sign-in and add nothing public. The map's land
+is `site/family/land.js`, made by `scripts/family-land.mjs`; how to run it is at the top of that file.
+
 `site/family/private.js` makes the page's few calls to the database, with no Firebase database SDK.
 `scripts/family.mjs` does the rest from a computer signed in to `gcloud`: `create`, `rules` and
 `owner <email>` once, then `tree <file>` each time the tree changes. Keep that file outside this repo.

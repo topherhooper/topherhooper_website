@@ -525,3 +525,343 @@ body.inside {
 .kid.low {
   transform: translate(-50%, 28px);
 }
+
+/* The full tree's row of links between its pages, and the pages beside the trees (more.js). */
+.pages {
+  display: flex;
+  gap: 2px 4px;
+  overflow-x: auto;
+  padding: 6px clamp(10px, 3vw, 40px) 0;
+  font: 700 0.92rem/1.4 var(--font-text);
+  white-space: nowrap;
+}
+.pages a {
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: #5e367c;
+  text-decoration: none;
+}
+.pages a[aria-current] {
+  background: #ece3f5;
+  color: #33204a;
+}
+#home .pages {
+  margin: 0 -8px 10px;
+  padding: 0;
+}
+#more {
+  min-height: 80svh;
+}
+#page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 14px clamp(16px, 4vw, 40px) 80px;
+}
+#page header {
+  margin-bottom: 26px;
+}
+#page h1 {
+  font-size: clamp(34px, 5vw, 52px);
+}
+#page header p {
+  margin: 10px 0 0;
+}
+#page .jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jump a,
+.jump button {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid #d6cbe4;
+  border-radius: 999px;
+  background: #fdfcf9;
+  color: #5e367c;
+  font: 700 0.9rem/1.4 var(--font-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.jump button[aria-pressed='true'] {
+  border-color: #5e367c;
+  background: #5e367c;
+  color: #fff;
+}
+#page a {
+  color: #5e367c;
+  text-underline-offset: 3px;
+}
+#page .from {
+  font-size: 0.86rem;
+  color: #574c66;
+}
+.stories article {
+  padding: 26px 0 8px;
+  border-top: 1px solid #e3d9c4;
+  scroll-margin-top: 12px;
+}
+.titles {
+  margin-top: 14px;
+}
+.titles summary {
+  font-weight: 700;
+  color: #5e367c;
+  cursor: pointer;
+}
+.titles ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.titles li button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 0;
+  border: 0;
+  border-top: 1px solid #efe7d4;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.titles li b {
+  flex: none;
+  width: 5.2rem;
+  font-family: var(--font-display);
+  color: #8a5a2b;
+}
+.stories .end {
+  margin: 0;
+  padding-top: 26px;
+  border-top: 1px solid #e3d9c4;
+}
+.stories .end button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #d6cbe4;
+  border-radius: 999px;
+  background: #fdfcf9;
+  color: #5e367c;
+  font: 700 0.9rem/1.4 var(--font-text);
+  cursor: pointer;
+}
+.stories .when {
+  margin: 0;
+  font: 700 1.05rem/1.2 var(--font-display);
+  color: #8a5a2b;
+}
+.stories h2 {
+  margin: 4px 0 6px;
+  font-size: clamp(25px, 3.4vw, 32px);
+  line-height: 1.12;
+}
+#page .whose {
+  margin: 0 0 12px;
+  color: #574c66;
+}
+.stories article p,
+.moves details p {
+  margin: 0 0 12px;
+}
+.moves details {
+  border-top: 1px solid #e3d9c4;
+}
+.moves summary {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.moves summary::-webkit-details-marker {
+  display: none;
+}
+.moves summary b {
+  flex: none;
+  width: 5.2rem;
+  font-family: var(--font-display);
+  color: #8a5a2b;
+}
+.moves summary span {
+  font-weight: 700;
+}
+.moves summary small {
+  display: block;
+  font-weight: 400;
+  color: #574c66;
+}
+.moves details[open] {
+  padding-bottom: 8px;
+}
+.lives .axis,
+.life {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 34%) 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.lives .track {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+}
+.life .track {
+  background: #f0e9d8;
+}
+.lives .axis .track {
+  height: 22px;
+}
+.lives .axis i {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font: 400 0.78rem/22px var(--font-text);
+  color: #574c66;
+}
+.life {
+  padding: 5px 0;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  color: inherit !important;
+  text-decoration: none;
+}
+.life .track span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 7px;
+}
+.life:hover span:first-child {
+  text-decoration: underline;
+}
+
+/* The map: land drawn by scripts/family-land.mjs, dots and moves by more.js. */
+#page .map .jump {
+  flex-wrap: nowrap;
+  margin: -10px calc(-1 * clamp(16px, 4vw, 40px)) 12px;
+  padding: 2px clamp(16px, 4vw, 40px);
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+#page .map .jump button {
+  flex: none;
+}
+.map .key {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  color: #574c66;
+}
+.land {
+  display: block;
+  width: 100%;
+  border: 1px solid #d9cdb0;
+  border-radius: 14px;
+  background: #e4eef0;
+}
+.land .shore {
+  fill: #f6f0dc;
+  stroke: #c9bb96;
+  stroke-width: 1.5;
+}
+.land .edges {
+  fill: none;
+  stroke: #dccfae;
+  stroke-width: 1.5;
+}
+.land line {
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.land circle {
+  cursor: pointer;
+}
+.land text {
+  fill: #33204a;
+  font: 700 30px var(--font-text);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fbf7ea;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.land text.n {
+  fill: #fff;
+  stroke: none;
+}
+.land text.unsure {
+  fill: #33204a;
+}
+@media (min-width: 700px) {
+  .land text {
+    font-size: 21px;
+    stroke-width: 5px;
+  }
+  .land text.n {
+    transform: translateY(-3px);
+  }
+}
+.year {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+.year button {
+  flex: none;
+  min-width: 4.6rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #5e367c;
+  border-radius: 999px;
+  background: #5e367c;
+  color: #fff;
+  font: 700 0.95rem/1.4 var(--font-text);
+  cursor: pointer;
+}
+.year input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  accent-color: #5e367c;
+}
+.year output {
+  flex: none;
+  width: 3.4rem;
+  font: 700 1.5rem/1 var(--font-display);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.map .sum {
+  margin: 0 0 6px;
+}
+.there {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.there li {
+  padding: 9px 6px;
+  margin: 0 -6px;
+  border-top: 1px solid #e3d9c4;
+  border-radius: 6px;
+}
+.there li b {
+  display: block;
+}
+.there .away {
+  color: #574c66;
+}
+.there details {
+  display: inline;
+}
+.there summary {
+  display: inline;
+  font-weight: 700;
+  color: #5e367c;
+  cursor: pointer;
+}
+.there details[open] summary {
+  display: none;
+}
