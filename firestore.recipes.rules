@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// Rules for the "recipes" Firestore database: the recipe shelf at topherhooper.com/recipes.
+// Published with: node scripts/recipes.mjs rules
+//
+//   shelf/index     the list: every recipe's title, book, times and so on. Written by the sync.
+//   shelf/info      when that was, and how many. Small: the front page asks for it to learn
+//                   whether this person may open the shelf.
+//   recipe/<id>     one recipe's ingredients, steps and notes. Written by the sync.
+//   photo/<id>      its photo, and thumb/<id> the small one beside the list. Written by the sync.
+//   sync/state      what the sync sent last time. Nobody reads it from the page.
+//   mark/<id>       { groups }  the groups a recipe is in. Shared: the page writes these.
+//   person/<uid>    { name }  someone who has starred or labelled something, and under it
+//   person/<uid>/mark/<id>  { star, labels }  their own stars and labels. Only they see them.
+//   access/people   { emails: [...] }  who may open the shelf. Set by scripts/recipes.mjs.
+//
+// The recipes are typed up from published books we own, so the shelf is for our house and not
+// for everyone who can sign in. Emails are stored in lower case. Nothing here names anyone,
+// because this repo is public.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/access/people).data.emails;
+    }
+    function names(list) {
+      return list is list && list.size() <= 20;
+    }
+
+    match /shelf/{part} {
+      allow get: if allowed();
+    }
+    match /recipe/{id} {
+      allow get: if allowed();
+    }
+    match /photo/{id} {
+      allow get: if allowed();
+    }
+    match /thumb/{id} {
+      allow get: if allowed();
+    }
+    // Groups are shared: anyone on the list sees them and changes them.
+    match /mark/{id} {
+      allow get, list: if allowed();
+      allow create, update: if allowed()
+        && id.size() <= 40
+        && request.resource.data.keys().hasOnly(['groups'])
+        && names(request.resource.data.groups);
+    }
+    // Stars and labels are each person's own.
+    match /person/{uid} {
+      allow create, update: if allowed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      match /mark/{id} {
+        allow get, list: if allowed() && request.auth.uid == uid;
+        allow create, update: if allowed() && request.auth.uid == uid
+          && id.size() <= 40
+          && request.resource.data.keys().hasOnly(['star', 'labels'])
+          && request.resource.data.star is bool
+          && names(request.resource.data.labels);
+      }
+    }
+  }
+}

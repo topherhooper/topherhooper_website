@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- data-theme: this page is on paper in light and dark alike; see recipes.css. -->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Recipes · topherhooper.com</title>
+    <meta name="theme-color" content="#f6f3ec" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="/style/field-notes.css" />
+    <link rel="stylesheet" href="/style/topbar.css" />
+    <link rel="stylesheet" href="/recipes/recipes.css" />
+  </head>
+  <body>
+    <div class="topbar">
+      <!-- The same links every topherhooper.com site carries; see the note in /index.html.
+           Recipes is not one of them: the shelf is for our house, so the way in is a sign on
+           the front page that only shows for the people who can open it. -->
+      <nav class="site-links" aria-label="topherhooper.com">
+        <a href="/">Home</a>
+        <a href="https://play.topherhooper.com/">Play</a>
+        <a href="https://quorum.topherhooper.com/">Quorum</a>
+        <a href="https://garden.topherhooper.com/">Garden</a>
+        <a href="/family/">Family</a>
+      </nav>
+      <div class="account" id="account"></div>
+    </div>
+
+    <main id="app"><p class="say" role="status">Opening the shelf…</p></main>
+    <noscript><p class="say">The shelf is drawn by a script, so this page needs JavaScript.</p></noscript>
+
+    <script type="module" src="/recipes/recipes.js"></script>
+  </body>
+</html>

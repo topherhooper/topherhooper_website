@@ -135,6 +135,17 @@
           gap: 28px;
         }
       }
+      /* The Recipes sign is only there for the people who can open the shelf. With it there are
+         five, so the row makes room. */
+      .signs li[hidden] {
+        display: none;
+      }
+      @media (min-width: 1100px) {
+        .signs.has-recipes {
+          grid-template-columns: repeat(5, 1fr);
+          gap: 22px;
+        }
+      }
       /* Each sign leans a little and rocks on its stake. */
       .signs li {
         position: relative;
@@ -245,6 +256,9 @@
       }
       .sign.is-family .go {
         background: #8a5a34;
+      }
+      .sign.is-recipes .go {
+        background: #b4471a;
       }
 
       /* The bed sits in front of the stakes; the footer line is written on the soil. */
@@ -475,6 +489,34 @@
             </span>
           </a>
         </li>
+        <!-- Shown by the script at the foot of the page, and only to the people on the shelf's list. -->
+        <li id="recipes-sign" hidden>
+          <a class="sign is-recipes" href="/recipes/">
+            <svg viewBox="0 0 600 360" role="img" aria-label="A steaming blue pot on a table beside an open cookbook and a wooden spoon">
+              <rect width="600" height="360" fill="#f6ead2"/>
+              <circle cx="470" cy="92" r="46" fill="#f3c98a" opacity=".55"/>
+              <path d="M0 258H600V360H0z" fill="#c98f5a"/>
+              <path d="M0 258H600" stroke="#a9713f" stroke-width="5"/>
+              <path d="M0 300H600M0 334H600" stroke="#b97f4b" stroke-width="2" opacity=".6"/>
+              <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".85"><path d="M196 118q-22 -26 0 -50t0 -48"/><path d="M246 106q-22 -26 0 -50t0 -40"/><path d="M296 118q-22 -26 0 -50t0 -48"/></g>
+              <path d="M132 150H360V236Q360 268 328 268H164Q132 268 132 236z" fill="#2f6f8f"/>
+              <path d="M132 150H360V176H132z" fill="#25596f"/>
+              <rect x="118" y="134" width="256" height="22" rx="11" fill="#3b86ab"/>
+              <rect x="226" y="116" width="40" height="22" rx="9" fill="#25596f"/>
+              <rect x="92" y="166" width="46" height="18" rx="9" fill="#25596f"/><rect x="354" y="166" width="46" height="18" rx="9" fill="#25596f"/>
+              <path d="M160 190q10 34 6 58" fill="none" stroke="#5aa3c6" stroke-width="7" stroke-linecap="round" opacity=".7"/>
+              <g transform="translate(470 250)"><path d="M-92 -14Q-46 -34 0 -14V20Q-46 0 -92 20z" fill="#fffaf0" stroke="#b4471a" stroke-width="4" stroke-linejoin="round"/><path d="M92 -14Q46 -34 0 -14V20Q46 0 92 20z" fill="#fffaf0" stroke="#b4471a" stroke-width="4" stroke-linejoin="round"/><path d="M-76 -8Q-46 -20 -14 -8M-76 2Q-46 -10 -14 2M16 -8Q46 -20 76 -8M16 2Q46 -10 76 2" fill="none" stroke="#c9bda6" stroke-width="3" stroke-linecap="round"/></g>
+              <g transform="rotate(-24 150 300)"><rect x="60" y="294" width="150" height="10" rx="5" fill="#8a5a34"/><ellipse cx="226" cy="299" rx="26" ry="15" fill="#8a5a34"/><ellipse cx="228" cy="298" rx="16" ry="8" fill="#a8733f"/></g>
+            </svg>
+            <span class="label">
+              <span>
+                <span class="name">Recipes</span>
+                <span class="what">What we’re cooking.</span>
+              </span>
+              <span class="go" aria-hidden="true">→</span>
+            </span>
+          </a>
+        </li>
       </ul>
     </main>
     <svg class="bed" viewBox="0 0 1600 280" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -484,5 +526,21 @@
     </svg>
     <footer>Want in? Ask me.</footer>
     <script type="module" src="/account.js"></script>
+    <script type="module">
+      // The recipe shelf is for our house, so its sign is not here for everyone: it is put up
+      // when someone signs in who is on the shelf's list, and taken down when they sign out.
+      import { onAccount } from '/account.js';
+      const sign = document.getElementById('recipes-sign');
+      onAccount(async (name) => {
+        let may = false;
+        if (name) {
+          const store = await import('/recipes/store.js');
+          store.forget();
+          may = await store.mayOpen().catch(() => false);
+        }
+        sign.hidden = !may;
+        sign.parentElement.classList.toggle('has-recipes', may);
+      });
+    </script>
   </body>
 </html>
