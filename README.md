@@ -73,6 +73,56 @@ Until that is set up, nobody is on the list and the page shows no way in.
 `node --test scripts` checks the rules against the Firestore emulator when one is running; see
 `scripts/rules.test.mjs`.
 
+## Recipes
+
+`site/recipes/` is the recipe shelf at topherhooper.com/recipes: the contents by book on the left
+with filters above them (course, time, how many it feeds, what it is made with, labels), and the
+recipe beside it. It is for our house. The recipes are typed up from cookbooks we own, so none of
+them is in this repo, the page shows nothing to anyone else, and the top bar does not link to it:
+the front page puts up a Recipes sign only for someone who can open the shelf.
+
+Nothing is cooked or written on the page. A recipe is added by showing Claude a photo of the page
+of the book, which types it into the **Recipes** Google Sheet; that sheet is the one place a recipe
+is written or changed. Each recipe on the shelf has a "Cook this with Claude" button that opens a
+chat with the ask filled in, and the cooking (the recipe card, timers, alarms) happens there.
+
+How the sheet reaches the page:
+
+- `scripts/recipes-sync.mjs` runs about every half hour in `.github/workflows/recipes.yml`, as the
+  same service account that deploys the site. It reads the sheet's Recipes and Books tabs, and
+  writes a private Firestore database named `recipes`: one document for the list, one per recipe
+  for its ingredients and steps. It sends only what changed.
+- A photo is an image in the Drive folder **Recipe photos** whose name starts with the recipe's
+  id (`R012.jpg`). The sync shrinks it and stores it, with a small one for the list.
+- The page's one kind of writing is how recipes are organized. Groups are shared by everyone on
+  the list; stars and labels are each person's own. The sync copies them back into three columns
+  of the sheet (Groups, Starred by, Labels by person) so Claude can see them when it plans a meal.
+- `firestore.recipes.rules` gives the database only to a signed-in, verified email on its list.
+  `site/recipes/store.js` makes the page's calls to it; `site/recipes/shelf.js` is the filtering
+  and reading, with no page in it.
+
+The workflow's logs are public. The sync prints counts and nothing from the sheet; keep it so.
+
+Setting it up, once, from a computer signed in to `gcloud`:
+
+```sh
+node scripts/recipes.mjs setup <email> <email>   # who may open the shelf
+```
+
+That makes the database, publishes the rules, turns on the Sheets and Drive APIs, and lets the
+service account write to this one database. Then share the sheet (as an editor) and the photos
+folder (as a viewer) with the service account it names, and turn the sync on by telling it the
+sheet: `gh variable set RECIPES_SHEET --body <the sheet's id>`. Until that variable is set the
+workflow does nothing. Afterwards: `rules` after a change to the rules, `people <email>...` to
+change who may open it, `status` to see what is there.
+
+GitHub stops a timed workflow after 60 days without a commit to the repo. If recipes stop
+arriving, open **Actions → Recipes** and run it by hand, which also turns the timer back on.
+
+`node --test scripts/recipes.test.mjs` checks the filters and what the sync makes of a sheet.
+`scripts/recipes-rules.test.mjs` checks who can read and write what, against the Firestore
+emulator; how to run it is at the top of that file.
+
 ## Adding a project
 
 Add one `<li>` card to the `signs` list in `site/index.html`, with a small SVG drawing of its own. Serve `site/` (for example

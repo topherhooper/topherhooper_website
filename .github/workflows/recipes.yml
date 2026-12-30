@@ -1,0 +1,57 @@
+# Sends the Recipes sheet to the private database behind topherhooper.com/recipes, and the
+# groups, stars and labels set on the page back to the sheet. See scripts/recipes-sync.mjs.
+#
+# This repo is public and so are these logs. The script prints counts only, never a title, an
+# ingredient or a name; keep it that way, and do not add steps that echo what it reads.
+#
+# It does nothing until the repository variable RECIPES_SHEET holds the sheet's id (README,
+# "Recipes"). GitHub turns a timer off after 60 days without a commit to the repo; "Run workflow"
+# on the Actions tab turns it back on.
+name: Recipes
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: recipes-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sheet to site
+    if: vars.RECIPES_SHEET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: >-
+            https://www.googleapis.com/auth/spreadsheets,
+            https://www.googleapis.com/auth/drive.readonly,
+            https://www.googleapis.com/auth/datastore
+
+      # The one dependency: it shrinks the photos. Installed here, not kept in the repo.
+      - run: npm install --no-save --no-audit --no-fund sharp@0.34
+
+      - name: Sync
+        run: node scripts/recipes-sync.mjs
+        env:
+          GOOGLE_TOKEN: ${{ steps.auth.outputs.access_token }}
+          RECIPES_SHEET: ${{ vars.RECIPES_SHEET }}
