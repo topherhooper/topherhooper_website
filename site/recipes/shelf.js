@@ -15,8 +15,8 @@ export const SORTS = { book: 'By book', group: 'By group', added: 'Newest first'
 export const noFilters = () => ({ star: false, course: '', time: ANY_TIME, serves: 0, main: '', label: '', q: '' });
 
 /**
- * How a recipe has been organized on the page: the groups it is in, which everyone on the shelf
- * shares, and the star and labels of the person signed in, which are theirs alone. `marks` is
+ * How a recipe has been organized on the page by the person whose shelf it is on: its star,
+ * the groups it is in and its labels. `marks` is
  * { id: { star, groups, labels } }; a recipe nobody has touched has no entry.
  */
 export function withMarks(recipes, marks) {

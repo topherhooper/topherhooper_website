@@ -1,8 +1,8 @@
 // The recipe shelf at topherhooper.com/recipes: the contents by book on the left, the recipe
 // beside it. Recipes are added, noted and cooked through Claude, and the Recipes sheet is where
 // they are kept; scripts/recipes-sync.mjs copies the sheet into the database this page reads.
-// The one thing the page writes is how we organize them: groups, which are shared, and each
-// person's own stars and labels.
+// Each person has a shelf of their own: the recipes they added, which nobody else can open.
+// The one thing the page writes is how they organize them: stars, groups and labels.
 import { onAccount } from '/account.js';
 import * as store from '/recipes/store.js';
 import { ANY_TIME, FEEDS, SORTS, TIMES, allLabels, choices, cookLink, filtersOn, groupsOf, ingredients, inkOf, listed, mins, named, noFilters, steps, toggled, withMarks } from '/recipes/shelf.js';
@@ -109,8 +109,8 @@ function page(r) {
         <h2>Organize</h2>
         ${wrong ? `<p class="wrong" role="alert">${esc(wrong)}</p>` : ''}
         ${shelfOf('group', 'Groups', r.groups, [], groupsOf(data.recipes), 'a group')}
-        ${shelfOf('label', 'My labels', r.labels, r.tags ?? [], allLabels(data.recipes), 'a label')}
-        <p class="whose">Groups are shared with everyone on the shelf. Stars and labels are yours alone.</p>
+        ${shelfOf('label', 'Labels', r.labels, r.tags ?? [], allLabels(data.recipes), 'a label')}
+        <p class="whose">This shelf is yours alone: its recipes, stars, groups and labels.</p>
       </div>
       ${sides.length ? `<div class="with"><h2>Sides on the shelf</h2><ul class="sides">${sides.map((s) => `<li><a href="#${esc(s.id)}">${thumb(s)}<span>${esc(s.title)}<small>${esc(mins(s.total))}</small></span></a></li>`).join('')}</ul></div>` : ''}
     </div>
@@ -139,8 +139,7 @@ async function organize(r, change) {
   wrong = '';
   draw();
   try {
-    if ('groups' in change) await store.saveGroups(r.id, r.groups);
-    else await store.saveMine(r.id, { star: r.star, labels: r.labels }, who);
+    await store.saveMark(r.id, change);
   } catch {
     Object.assign(r, before);
     wrong = 'That didn’t save. Try again.';
@@ -159,15 +158,15 @@ function showing() {
 let lastOpen = '';
 function draw(focus) {
   if (!data) return;
-  if (!data.recipes.length) return say('The shelf is empty', 'Show Claude a photo of a recipe from one of our books and it will turn up here.');
+  if (!data.recipes.length) return say('The shelf is empty', 'Show Claude a photo of a recipe from one of your books and it will turn up here.');
   const { asked, r } = showing();
   if (r?.id !== lastOpen) wrong = '';
   lastOpen = r?.id ?? '';
   const scroll = app.querySelector('.list')?.scrollTop;
   app.className = asked ? 'reading' : '';
-  app.innerHTML = `<header class="hero"><h1>What are we <em>cooking?</em></h1><p>${data.recipes.length} ${data.recipes.length === 1 ? 'recipe' : 'recipes'} from the cookbooks on our shelf.</p></header>
+  app.innerHTML = `<header class="hero"><h1>What are we <em>cooking?</em></h1><p>${data.recipes.length} ${data.recipes.length === 1 ? 'recipe' : 'recipes'} from your cookbooks.</p></header>
     <div class="shelf">${side(r?.id)}${page(r)}</div>
-    <p class="foot">This shelf is filled from our Recipes sheet${data.synced ? `, last on ${esc(day(data.synced))}` : ''}. To add a recipe, show Claude a photo of the page. To leave a note or say you cooked one, tell Claude.</p>`;
+    <p class="foot">This shelf is yours, filled from the Recipes sheet${data.synced ? `, last on ${esc(day(data.synced))}` : ''}. To add a recipe, show Claude a photo of the page. To leave a note or say you cooked one, tell Claude.</p>`;
   if (scroll) app.querySelector('.list').scrollTop = scroll;
   if (focus) {
     const el = document.getElementById(focus);
@@ -212,9 +211,7 @@ async function pictures() {
   }
 }
 
-let who = '';
 async function open(name) {
-  who = name ?? '';
   data = null;
   store.forget();
   if (!name) return say('Recipes', 'Sign in to open the shelf.');
@@ -223,7 +220,7 @@ async function open(name) {
   } catch {
     return say('', 'The shelf didn’t open. Reload the page to try again.');
   }
-  if (!data) return say('Recipes', 'This shelf is for our house, and this account isn’t on its list.');
+  if (!data) return say('Recipes', 'The shelves are for our house, and this account isn’t on the list.');
   data.recipes ??= [];
   // If the marks cannot be read the shelf still opens, with nothing starred.
   withMarks(data.recipes, await store.marks().catch(() => ({})));

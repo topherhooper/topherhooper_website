@@ -28,78 +28,76 @@ const call = async (who, method, path, fields) => {
 const list = (...names) => ({ arrayValue: { values: names.map((stringValue) => ({ stringValue })) } });
 const ADMIN = 'owner'; // the emulator's word for "skip the rules"
 
-// In these tests a person's uid is their email, as `as` makes it.
 const cook = as('Cook@Example.com'); // the list holds lower case; Google may not
 const other = as('other@example.com');
 const stranger = as('stranger@example.com');
-const mine = (who) => `/person/${encodeURIComponent(who)}`;
-const READS = ['/shelf/index', '/recipe/R001', '/photo/R001', '/thumb/R001'];
+const shelfOf = (email) => `/shelves/${encodeURIComponent(email)}`;
+const MINE = shelfOf('cook@example.com');
+const THEIRS = shelfOf('other@example.com');
+const HOLDS = ['/shelf/index', '/recipe/R001', '/photo/R001', '/thumb/R001'];
 
 before(async () => {
   if (skip) return;
+  const json = { json: { stringValue: '{}' } };
+  const jpeg = { jpeg: { bytesValue: 'AAAA' } };
   for (const [path, fields] of [
-    ['/shelf/index', { json: { stringValue: '{}' } }],
-    ['/recipe/R001', { json: { stringValue: '{}' } }],
-    ['/photo/R001', { jpeg: { bytesValue: 'AAAA' } }],
-    ['/thumb/R001', { jpeg: { bytesValue: 'AAAA' } }],
-    ['/sync/state', { json: { stringValue: '{}' } }],
+    ...[MINE, THEIRS, shelfOf('stranger@example.com')].flatMap((s) => [[`${s}/shelf/index`, json], [`${s}/recipe/R001`, json], [`${s}/photo/R001`, jpeg], [`${s}/thumb/R001`, jpeg]]),
+    ['/shelf/info', { synced: { stringValue: 'now' } }],
+    ['/sync/state', json],
     ['/access/people', { emails: list('cook@example.com', 'other@example.com') }],
   ])
     assert.equal(await call(ADMIN, 'PATCH', path, fields), 200);
 });
 
-test('people on the list can read the shelf', { skip }, async () => {
-  for (const who of [cook, other]) for (const doc of READS) assert.equal(await call(who, 'GET', doc), 200, doc);
+test('someone on the list can read their own shelf', { skip }, async () => {
+  for (const doc of HOLDS) assert.equal(await call(cook, 'GET', MINE + doc), 200, doc);
+  for (const doc of HOLDS) assert.equal(await call(other, 'GET', THEIRS + doc), 200, doc);
+  for (const who of [cook, other]) assert.equal(await call(who, 'GET', '/shelf/info'), 200);
 });
-test('nobody else can read anything', { skip }, async () => {
+test('nobody can read another person’s shelf', { skip }, async () => {
+  for (const doc of [...HOLDS, '/mark/R001', '/mark', '/recipe', '']) {
+    assert.equal(await call(cook, 'GET', THEIRS + doc), 403, doc);
+    assert.equal(await call(other, 'GET', MINE + doc), 403, doc);
+  }
+});
+test('nobody off the list can read anything, even a shelf kept under their own email', { skip }, async () => {
   for (const who of [null, stranger, as('cook@example.com', false)])
-    for (const doc of [...READS, '/mark/R001', '/mark', '/access/people', '/sync/state', '/shelf', '/recipe', mine('cook@example.com') + '/mark/R001'])
+    for (const doc of [...HOLDS.map((d) => MINE + d), ...HOLDS.map((d) => shelfOf('stranger@example.com') + d), MINE + '/mark/R001', MINE + '/mark', '/shelf/info', '/access/people', '/sync/state', '/shelves'])
       assert.equal(await call(who, 'GET', doc), 403, doc);
 });
 test('the page cannot change a recipe, the list of people or the sync’s notes', { skip }, async () => {
   for (const who of [null, stranger, cook]) {
-    for (const doc of [...READS, '/recipe/R999', '/access/people', '/sync/state', '/other/thing'])
+    for (const doc of [...HOLDS.map((d) => MINE + d), MINE + '/recipe/R999', '/shelf/info', '/access/people', '/sync/state', '/other/thing'])
       assert.equal(await call(who, 'PATCH', doc, { json: { stringValue: 'x' } }), 403, doc);
-    assert.equal(await call(who, 'DELETE', '/recipe/R001'), 403);
+    assert.equal(await call(who, 'DELETE', MINE + '/recipe/R001'), 403);
   }
-  for (const doc of ['/access/people', '/sync/state', '/recipe', '/photo']) assert.equal(await call(cook, 'GET', doc), 403, doc);
+  for (const doc of ['/access/people', '/sync/state', MINE + '/recipe', MINE + '/photo', '/shelves']) assert.equal(await call(cook, 'GET', doc), 403, doc);
 });
-test('groups are shared by everyone on the list', { skip }, async () => {
-  assert.equal(await call(cook, 'PATCH', '/mark/R001', { groups: list('Taco night') }), 200);
-  assert.equal(await call(other, 'GET', '/mark/R001'), 200);
-  assert.equal(await call(other, 'GET', '/mark'), 200);
-  assert.equal(await call(other, 'PATCH', '/mark/R001', { groups: list() }), 200);
-  assert.equal(await call(stranger, 'PATCH', '/mark/R001', { groups: list('x') }), 403);
-  assert.equal(await call(null, 'PATCH', '/mark/R001', { groups: list('x') }), 403);
-});
-test('a group document holds groups and nothing else', { skip }, async () => {
-  assert.equal(await call(cook, 'PATCH', '/mark/R002', { groups: { stringValue: 'all' } }), 403);
-  assert.equal(await call(cook, 'PATCH', '/mark/R002', { groups: list(), star: { booleanValue: true } }), 403);
-  assert.equal(await call(cook, 'PATCH', '/mark/R002', { groups: list(...Array.from({ length: 21 }, (_, i) => `g${i}`)) }), 403);
-  assert.equal(await call(cook, 'PATCH', `/mark/${'x'.repeat(41)}`, { groups: list() }), 403);
-  assert.equal(await call(cook, 'DELETE', '/mark/R001'), 403);
-});
-test('stars and labels are each person’s own', { skip }, async () => {
-  const star = { star: { booleanValue: true }, labels: list('spicy') };
-  const me = mine('Cook@Example.com');
-  assert.equal(await call(cook, 'PATCH', `${me}/mark/R001`, star), 200);
-  assert.equal(await call(cook, 'GET', `${me}/mark/R001`), 200);
-  assert.equal(await call(cook, 'GET', `${me}/mark`), 200);
-  assert.equal(await call(cook, 'PATCH', me, { name: { stringValue: 'Cook' } }), 200);
+test('how a shelf is organized is its owner’s to set and to see', { skip }, async () => {
+  const mark = { star: { booleanValue: true }, groups: list('Taco night'), labels: list('spicy') };
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R001`, mark), 200);
+  assert.equal(await call(cook, 'GET', `${MINE}/mark/R001`), 200);
+  assert.equal(await call(cook, 'GET', `${MINE}/mark`), 200);
+  // One part at a time, as the page sends it.
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R003?updateMask.fieldPaths=star`, { star: { booleanValue: true } }), 200);
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R003?updateMask.fieldPaths=groups`, { groups: list('Sides') }), 200);
   for (const who of [other, stranger, null]) {
-    assert.equal(await call(who, 'GET', `${me}/mark/R001`), 403);
-    assert.equal(await call(who, 'GET', `${me}/mark`), 403);
-    assert.equal(await call(who, 'PATCH', `${me}/mark/R001`, star), 403);
-    assert.equal(await call(who, 'PATCH', me, { name: { stringValue: 'Not me' } }), 403);
+    assert.equal(await call(who, 'GET', `${MINE}/mark/R001`), 403);
+    assert.equal(await call(who, 'GET', `${MINE}/mark`), 403);
+    assert.equal(await call(who, 'PATCH', `${MINE}/mark/R001`, mark), 403);
   }
-  assert.equal(await call(cook, 'PATCH', `${me}/mark/R002`, { star: { stringValue: 'yes' }, labels: list() }), 403);
-  assert.equal(await call(cook, 'PATCH', `${me}/mark/R002`, { ...star, groups: list('x') }), 403);
-  assert.equal(await call(cook, 'PATCH', me, { name: { stringValue: 'x'.repeat(81) } }), 403);
-  assert.equal(await call(cook, 'PATCH', me, { name: { stringValue: 'Cook' }, admin: { booleanValue: true } }), 403);
 });
-test('taking someone off the list shuts them out', { skip }, async () => {
+test('a mark holds a star, groups and labels, and nothing else', { skip }, async () => {
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R002`, { star: { stringValue: 'yes' } }), 403);
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R002`, { groups: { stringValue: 'all' } }), 403);
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R002`, { labels: list(), admin: { booleanValue: true } }), 403);
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R002`, { groups: list(...Array.from({ length: 21 }, (_, i) => `g${i}`)) }), 403);
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/${'x'.repeat(41)}`, { groups: list() }), 403);
+  assert.equal(await call(cook, 'DELETE', `${MINE}/mark/R001`), 403);
+});
+test('taking someone off the list shuts them out of their own shelf', { skip }, async () => {
   assert.equal(await call(ADMIN, 'PATCH', '/access/people', { emails: list('other@example.com') }), 200);
-  assert.equal(await call(cook, 'GET', '/shelf/index'), 403);
-  assert.equal(await call(cook, 'PATCH', '/mark/R001', { groups: list() }), 403);
-  assert.equal(await call(other, 'GET', '/shelf/index'), 200);
+  assert.equal(await call(cook, 'GET', `${MINE}/shelf/index`), 403);
+  assert.equal(await call(cook, 'PATCH', `${MINE}/mark/R001`, { groups: list() }), 403);
+  assert.equal(await call(other, 'GET', `${THEIRS}/shelf/index`), 200);
 });

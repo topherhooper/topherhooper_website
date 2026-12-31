@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Copies the Recipes sheet into the private database behind topherhooper.com/recipes, and the
-// groups, stars and labels set on the page back into the sheet so Claude can see them when it
+// stars, groups and labels set on the page back into the sheet so Claude can see them when it
 // plans a meal. The sheet stays the one place a recipe is written or changed.
+//
+// A shelf each: a row's "Added by" column holds the email of the person whose recipe it is, and
+// the row goes to that person's shelf and nobody else's. A row that names no one goes nowhere.
 //
 // It runs on a timer in .github/workflows/recipes.yml, as the service account the sheet and its
 // photos folder are shared with. Needs: GOOGLE_TOKEN (an access token for Sheets, Drive and
@@ -18,7 +21,7 @@ const FIRESTORE = 'https://firestore.googleapis.com/v1';
 const LIMIT = 900_000; // Firestore's largest document is 1 MiB
 const COURSES = ['Full meal', 'Main', 'Side', 'Breakfast', 'Baking', 'Dessert'];
 /** The columns the page owns. The sync fills them in; nobody types in them. */
-export const MARK_COLUMNS = ['Groups', 'Starred by', 'Labels by person'];
+export const MARK_COLUMNS = ['Groups', 'Starred', 'Labels'];
 
 /* ---- What the sheet says, as the page wants it. No network in this half. ---- */
 
@@ -44,23 +47,55 @@ function table(rows) {
 /** An id is what a recipe's documents and photo are named by, so it has to be a plain one. */
 export const plainId = (id) => /^[A-Za-z0-9_-]{1,40}$/.test(id);
 
+/** Whose a row is: the email in its "Added by" column, in lower case, or '' if it names no one. */
+export function ownerOf(text) {
+  const email = String(text ?? '').trim().toLowerCase();
+  return /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email) && email.length <= 120 ? email : '';
+}
+
 /**
- * The shelf from the sheet's two tabs: `index` is the one document the list is drawn from, and
- * `details` is a recipe's ingredients, steps and notes by id. A row with no usable id or no
- * title is left out and counted in `skipped`; of two rows with the same id, the first wins.
+ * The shelves from the sheet's two tabs, one per person named in "Added by": { email: shelf }.
+ * A shelf's `index` is the one document its list is drawn from (with only the books its own
+ * recipes are from), and `details` is a recipe's ingredients, steps and notes by id. A row
+ * with no usable id or no title is left out and counted in `skipped`, and one that names no
+ * owner in `unowned`; of two rows with the same id, the first wins, whoever's they are.
  */
-export function shelfFrom(recipeRows, bookRows) {
+export function shelvesFrom(recipeRows, bookRows) {
+  const all = shelfFrom(recipeRows, bookRows, true);
+  const shelves = {};
+  for (const r of all.index.recipes) {
+    const email = all.owners[r.id];
+    const mine = (shelves[email] ??= { index: { books: {}, recipes: [] }, details: {} });
+    mine.index.recipes.push(r);
+    mine.details[r.id] = all.details[r.id];
+    if (all.index.books[r.book]) mine.index.books[r.book] = all.index.books[r.book];
+  }
+  return { shelves, skipped: all.skipped, unowned: all.unowned };
+}
+
+/**
+ * Every usable row as one shelf. With `owned`, rows that name no owner are left out and counted
+ * in `unowned`, and `owners` says whose each of the rest is.
+ */
+export function shelfFrom(recipeRows, bookRows, owned = false) {
   const books = {};
   for (const b of table(bookRows)) if (b.book) books[b.book] = { title: b['full title'] || b.book, author: b.author ?? '' };
   const recipes = [];
   const details = {};
+  const owners = {};
   let skipped = 0;
+  let unowned = 0;
   for (const r of table(recipeRows)) {
     if (!r.id && !r.title) continue; // an empty row
     if (!plainId(r.id) || !r.title || details[r.id]) {
       skipped++;
       continue;
     }
+    if (owned && !ownerOf(r['added by'])) {
+      unowned++;
+      continue;
+    }
+    owners[r.id] = ownerOf(r['added by']);
     recipes.push({
       id: r.id,
       title: r.title,
@@ -79,7 +114,7 @@ export function shelfFrom(recipeRows, bookRows) {
     });
     details[r.id] = { ingredients: r.ingredients ?? '', steps: r.steps ?? '', notes: r.notes ?? '' };
   }
-  return { index: { books, recipes }, details, skipped };
+  return { index: { books, recipes }, details, skipped, unowned, owners };
 }
 
 /** Which recipe a file in the photos folder is of: its name starts with the id (R012.jpg, r012 tacos.png). */
@@ -90,25 +125,20 @@ export function photoIdOf(name, ids) {
 }
 
 /**
- * What the page's columns should hold, row by row. `groups` is { id: [group] }, shared, and
- * `people` is [{ name, marks: { id: { star, labels } } }], one per person. Returns null when the
- * sheet has none of those columns or they already say it; otherwise, for each column that
- * differs, { col, values } with one value per row under the header.
+ * What the page's columns should hold, row by row. `marks` is { id: { star, groups, labels } },
+ * each recipe's as its owner set them. Returns null when the sheet has none of those columns or
+ * they already say it; otherwise, for each column that differs, { col, values } with one value
+ * per row under the header.
  */
-export function marksForSheet(recipeRows, groups, people) {
+export function marksForSheet(recipeRows, marks) {
   const [head = [], ...rows] = recipeRows ?? [];
   const at = (name) => head.findIndex((h) => String(h).trim().toLowerCase() === name.toLowerCase());
   const id = at('ID');
   if (id < 0) return null;
-  const named = [...people].sort((a, b) => a.name.localeCompare(b.name));
   const say = {
-    Groups: (id) => (groups[id] ?? []).join(', '),
-    'Starred by': (id) => named.filter((p) => p.marks[id]?.star).map((p) => p.name).join(', '),
-    'Labels by person': (id) =>
-      named
-        .filter((p) => p.marks[id]?.labels?.length)
-        .map((p) => `${p.name}: ${p.marks[id].labels.join(', ')}`)
-        .join('; '),
+    Groups: (id) => (marks[id]?.groups ?? []).join(', '),
+    Starred: (id) => (marks[id]?.star ? 'yes' : ''),
+    Labels: (id) => (marks[id]?.labels ?? []).join(', '),
   };
   const out = {};
   for (const name of MARK_COLUMNS) {
@@ -176,8 +206,8 @@ async function main() {
   const SHEETS = `https://sheets.googleapis.com/v4/spreadsheets/${sheet}`;
   const tabs = await api('GET', `${SHEETS}/values:batchGet?ranges=Recipes&ranges=Books`);
   const [recipeRows, bookRows] = tabs.valueRanges.map((v) => v.values ?? []);
-  const shelf = shelfFrom(recipeRows, bookRows);
-  const ids = shelf.index.recipes.map((r) => r.id);
+  const { shelves, skipped, unowned } = shelvesFrom(recipeRows, bookRows);
+  const ids = Object.values(shelves).flatMap((s) => s.index.recipes.map((r) => r.id));
 
   // Every picture the account can see is one that was shared with it for this: the photos folder.
   const files = [];
@@ -196,52 +226,10 @@ async function main() {
   const versions = Object.fromEntries(Object.entries(pictures).map(([id, file]) => [id, (file.md5Checksum ?? hash(file.modifiedTime)).slice(0, 12)]));
 
   const stateDoc = await api('GET', `${FIRESTORE}/${DOCS}/sync/state`);
-  const todo = plan(shelf, versions, stateDoc?.fields?.json ? JSON.parse(stateDoc.fields.json.stringValue) : {});
-  const indexSize = Buffer.byteLength(JSON.stringify(shelf.index));
-  if (indexSize > LIMIT) throw new Error(`The list is ${indexSize} bytes; the most one document holds is ${LIMIT}.`);
-  console.log(`sheet: ${ids.length} recipes, ${Object.keys(shelf.index.books).length} books, ${shelf.skipped} rows skipped, ${Object.keys(pictures).length} photos`);
+  const state = stateDoc?.fields?.json ? JSON.parse(stateDoc.fields.json.stringValue) : {};
+  const was = state.owners ?? {};
+  console.log(`sheet: ${ids.length} recipes on ${Object.keys(shelves).length} shelves, ${skipped} rows skipped, ${unowned} rows with no "Added by", ${Object.keys(pictures).length} photos`);
 
-  let failedPhotos = 0;
-  if (!dry) {
-    for (const id of todo.recipes) await put(`recipe/${id}`, json(shelf.details[id]));
-    if (todo.photos.length) {
-      const { default: sharp } = await import('sharp');
-      for (const id of todo.photos) {
-        try {
-          const original = await api('GET', `https://www.googleapis.com/drive/v3/files/${pictures[id].id}?alt=media&supportsAllDrives=true`, null, true);
-          const upright = sharp(original, { failOn: 'none' }).rotate();
-          let big = await upright.clone().resize(1400, 1400, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
-          if (big.length > 600_000) big = await upright.clone().resize(1100, 1100, { fit: 'inside' }).jpeg({ quality: 60, mozjpeg: true }).toBuffer();
-          const small = await upright.clone().resize(160, 160, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
-          await put(`photo/${id}`, { jpeg: { bytesValue: big.toString('base64') } });
-          await put(`thumb/${id}`, { jpeg: { bytesValue: small.toString('base64') } });
-        } catch {
-          // A picture that cannot be read (a format the resizer does not know) is left for next time.
-          failedPhotos++;
-          delete todo.next.photos[id];
-          shelf.index.recipes.find((r) => r.id === id).photo = '';
-        }
-      }
-    }
-    if (failedPhotos) todo.next.index = hash(shelf.index);
-    if (todo.index || failedPhotos) {
-      const synced = new Date().toISOString();
-      await put('shelf/index', json({ synced, ...shelf.index }));
-      // The front page asks for this small one to learn whether to put up the Recipes sign.
-      await put('shelf/info', { synced: { timestampValue: synced }, recipes: { integerValue: String(ids.length) } });
-    }
-    for (const id of todo.goneRecipes) await drop(`recipe/${id}`);
-    for (const id of [...todo.goneRecipes, ...todo.gonePhotos]) {
-      await drop(`photo/${id}`);
-      await drop(`thumb/${id}`);
-    }
-    if (todo.index || todo.recipes.length || todo.photos.length || todo.goneRecipes.length || todo.gonePhotos.length) await put('sync/state', json(todo.next));
-  }
-  console.log(
-    `site: list ${todo.index ? 'sent' : 'unchanged'}, ${todo.recipes.length} recipes sent, ${todo.photos.length - failedPhotos} photos sent, ${failedPhotos} photos unreadable, ${todo.goneRecipes.length} recipes removed${dry ? ' (dry run: nothing written)' : ''}`,
-  );
-
-  // The other way: what was grouped, starred and labelled on the page, into the sheet's own columns.
   const strings = (v) => (v?.arrayValue?.values ?? []).map((x) => x.stringValue);
   async function every(path) {
     const docs = [];
@@ -253,19 +241,93 @@ async function main() {
     } while (next);
     return docs;
   }
-  const groups = Object.fromEntries((await every('mark')).map(([id, fields]) => [id, strings(fields.groups)]));
-  const people = [];
-  for (const [uid, fields] of await every('person')) {
-    const mine = await every(`person/${uid}/mark`);
-    people.push({ name: fields.name?.stringValue || 'Someone', marks: Object.fromEntries(mine.map(([id, m]) => [id, { star: m.star?.booleanValue === true, labels: strings(m.labels) }])) });
+
+  const sent = { lists: 0, recipes: 0, photos: 0, failed: 0, removed: 0 };
+  const owners = {};
+  let sharp;
+  // Everyone with a shelf now, and everyone who had one: a shelf whose last recipe went is emptied.
+  for (const email of new Set([...Object.keys(shelves), ...Object.keys(was)])) {
+    const shelf = shelves[email] ?? { index: { books: {}, recipes: [] }, details: {} };
+    const at = `shelves/${encodeURIComponent(email)}`;
+    const todo = plan(shelf, versions, was[email]);
+    const size = Buffer.byteLength(JSON.stringify(shelf.index));
+    if (size > LIMIT) throw new Error(`A list is ${size} bytes; the most one document holds is ${LIMIT}.`);
+    let failed = 0;
+    if (!dry) {
+      for (const id of todo.recipes) await put(`${at}/recipe/${id}`, json(shelf.details[id]));
+      for (const id of todo.photos) {
+        try {
+          sharp ??= (await import('sharp')).default;
+          const original = await api('GET', `https://www.googleapis.com/drive/v3/files/${pictures[id].id}?alt=media&supportsAllDrives=true`, null, true);
+          const upright = sharp(original, { failOn: 'none' }).rotate();
+          let big = await upright.clone().resize(1400, 1400, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
+          if (big.length > 600_000) big = await upright.clone().resize(1100, 1100, { fit: 'inside' }).jpeg({ quality: 60, mozjpeg: true }).toBuffer();
+          const small = await upright.clone().resize(160, 160, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
+          await put(`${at}/photo/${id}`, { jpeg: { bytesValue: big.toString('base64') } });
+          await put(`${at}/thumb/${id}`, { jpeg: { bytesValue: small.toString('base64') } });
+        } catch {
+          // A picture that cannot be read (a format the resizer does not know) is left for next time.
+          failed++;
+          delete todo.next.photos[id];
+          shelf.index.recipes.find((r) => r.id === id).photo = '';
+        }
+      }
+      if (failed) todo.next.index = hash(shelf.index);
+      if (todo.index || failed) {
+        if (shelf.index.recipes.length) await put(`${at}/shelf/index`, json({ synced: new Date().toISOString(), ...shelf.index }));
+        else await drop(`${at}/shelf/index`);
+      }
+      for (const id of todo.goneRecipes) await drop(`${at}/recipe/${id}`);
+      for (const id of [...todo.goneRecipes, ...todo.gonePhotos]) {
+        await drop(`${at}/photo/${id}`);
+        await drop(`${at}/thumb/${id}`);
+      }
+    }
+    if (shelf.index.recipes.length) owners[email] = todo.next;
+    sent.lists += todo.index || failed ? 1 : 0;
+    sent.recipes += todo.recipes.length;
+    sent.photos += todo.photos.length - failed;
+    sent.failed += failed;
+    sent.removed += todo.goneRecipes.length;
   }
-  const back = marksForSheet(recipeRows, groups, people);
+
+  // Before 2026-12-31 there was one shelf, shared. What it held is taken away, once.
+  let old = 0;
+  if (state.recipes || state.index) {
+    const paths = ['shelf/index', ...Object.keys(state.recipes ?? {}).flatMap((id) => [`recipe/${id}`, `photo/${id}`, `thumb/${id}`])];
+    if (!dry) {
+      for (const [id] of await every('mark')) paths.push(`mark/${encodeURIComponent(id)}`);
+      for (const [uid] of await every('person')) {
+        for (const [id] of await every(`person/${uid}/mark`)) paths.push(`person/${uid}/mark/${encodeURIComponent(id)}`);
+        paths.push(`person/${uid}`);
+      }
+      for (const path of paths) await drop(path);
+    }
+    old = paths.length;
+  }
+
+  const changed = sent.lists || sent.recipes || sent.photos || sent.removed || old || JSON.stringify(owners) !== JSON.stringify(was);
+  if (!dry && changed) {
+    // The front page asks for this small one to learn whether to put up the Recipes sign.
+    await put('shelf/info', { synced: { timestampValue: new Date().toISOString() } });
+    await put('sync/state', json({ owners }));
+  }
+  console.log(
+    `site: ${sent.lists} lists sent, ${sent.recipes} recipes sent, ${sent.photos} photos sent, ${sent.failed} photos unreadable, ${sent.removed} recipes removed${old ? `, ${old} documents of the old shared shelf removed` : ''}${dry ? ' (dry run: nothing written)' : ''}`,
+  );
+
+  // The other way: how each person organized their own recipes, into the sheet's own columns.
+  const marks = {};
+  for (const email of Object.keys(shelves))
+    for (const [id, m] of await every(`shelves/${encodeURIComponent(email)}/mark`))
+      if (shelves[email].details[id]) marks[id] = { star: m.star?.booleanValue === true, groups: strings(m.groups), labels: strings(m.labels) };
+  const back = marksForSheet(recipeRows, marks);
   if (back && !dry) {
     const data = Object.values(back).map(({ col, values }) => ({ range: `Recipes!${letters(col)}2:${letters(col)}${values.length + 1}`, values: values.map((v) => [v]) }));
     await api('POST', `${SHEETS}/values:batchUpdate`, { valueInputOption: 'RAW', data });
   }
   console.log(`sheet: ${back ? `${Object.keys(back).length} of its organizing columns ${dry ? 'would be' : ''} updated` : 'organizing columns unchanged'}`);
-  if (failedPhotos) process.exitCode = 1;
+  if (sent.failed) process.exitCode = 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)

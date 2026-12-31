@@ -1,22 +1,23 @@
 rules_version = '2';
 
-// Rules for the "recipes" Firestore database: the recipe shelf at topherhooper.com/recipes.
+// Rules for the "recipes" Firestore database: the recipe shelves at topherhooper.com/recipes.
 // Published with: node scripts/recipes.mjs rules
 //
-//   shelf/index     the list: every recipe's title, book, times and so on. Written by the sync.
-//   shelf/info      when that was, and how many. Small: the front page asks for it to learn
-//                   whether this person may open the shelf.
-//   recipe/<id>     one recipe's ingredients, steps and notes. Written by the sync.
-//   photo/<id>      its photo, and thumb/<id> the small one beside the list. Written by the sync.
-//   sync/state      what the sync sent last time. Nobody reads it from the page.
-//   mark/<id>       { groups }  the groups a recipe is in. Shared: the page writes these.
-//   person/<uid>    { name }  someone who has starred or labelled something, and under it
-//   person/<uid>/mark/<id>  { star, labels }  their own stars and labels. Only they see them.
-//   access/people   { emails: [...] }  who may open the shelf. Set by scripts/recipes.mjs.
+// A shelf each. A recipe belongs to the person who added it, and only they can open it: the
+// recipes are typed up from published books, so one person's are not handed to another.
 //
-// The recipes are typed up from published books we own, so the shelf is for our house and not
-// for everyone who can sign in. Emails are stored in lower case. Nothing here names anyone,
-// because this repo is public.
+//   shelves/<email>/shelf/index   that person's list: each recipe's title, book, times and so on.
+//   shelves/<email>/recipe/<id>   one recipe's ingredients, steps and notes.
+//   shelves/<email>/photo/<id>    its photo, and thumb/<id> the small one beside the list.
+//       All written by the sync, from the rows of the sheet that say they are that person's.
+//   shelves/<email>/mark/<id>     { star, groups, labels }  how they have organized a recipe.
+//       The one thing the page writes.
+//   shelf/info      when the sheet was last sent. Holds nothing of a recipe: the front page asks
+//                   for it to learn whether this person has a shelf to open.
+//   sync/state      what the sync sent last time. Nobody reads it from the page.
+//   access/people   { emails: [...] }  who may have a shelf. Set by scripts/recipes.mjs.
+//
+// Emails are stored in lower case. Nothing here names anyone, because this repo is public.
 service cloud.firestore {
   match /databases/{database}/documents {
     function allowed() {
@@ -24,43 +25,37 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.email.lower() in get(/databases/$(database)/documents/access/people).data.emails;
     }
+    function own(email) {
+      return allowed() && request.auth.token.email.lower() == email;
+    }
     function names(list) {
       return list is list && list.size() <= 20;
     }
 
-    match /shelf/{part} {
+    match /shelf/info {
       allow get: if allowed();
     }
-    match /recipe/{id} {
-      allow get: if allowed();
-    }
-    match /photo/{id} {
-      allow get: if allowed();
-    }
-    match /thumb/{id} {
-      allow get: if allowed();
-    }
-    // Groups are shared: anyone on the list sees them and changes them.
-    match /mark/{id} {
-      allow get, list: if allowed();
-      allow create, update: if allowed()
-        && id.size() <= 40
-        && request.resource.data.keys().hasOnly(['groups'])
-        && names(request.resource.data.groups);
-    }
-    // Stars and labels are each person's own.
-    match /person/{uid} {
-      allow create, update: if allowed() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 80;
+    match /shelves/{email} {
+      match /shelf/{part} {
+        allow get: if own(email);
+      }
+      match /recipe/{id} {
+        allow get: if own(email);
+      }
+      match /photo/{id} {
+        allow get: if own(email);
+      }
+      match /thumb/{id} {
+        allow get: if own(email);
+      }
       match /mark/{id} {
-        allow get, list: if allowed() && request.auth.uid == uid;
-        allow create, update: if allowed() && request.auth.uid == uid
+        allow get, list: if own(email);
+        allow create, update: if own(email)
           && id.size() <= 40
-          && request.resource.data.keys().hasOnly(['star', 'labels'])
-          && request.resource.data.star is bool
-          && names(request.resource.data.labels);
+          && request.resource.data.keys().hasOnly(['star', 'groups', 'labels'])
+          && request.resource.data.get('star', false) is bool
+          && names(request.resource.data.get('groups', []))
+          && names(request.resource.data.get('labels', []));
       }
     }
   }
