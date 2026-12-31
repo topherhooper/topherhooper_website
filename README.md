@@ -78,8 +78,10 @@ Until that is set up, nobody is on the list and the page shows no way in.
 `site/recipes/` is the recipe shelf at topherhooper.com/recipes: the contents by book on the left
 with filters above them (course, time, how many it feeds, what it is made with, labels), and the
 recipe beside it. It is for our house. The recipes are typed up from cookbooks we own, so none of
-them is in this repo, the page shows nothing to anyone else, and the top bar does not link to it:
-the front page puts up a Recipes sign only for someone who can open the shelf.
+them is in this repo and the page shows nothing to anyone else. The way in shows only for
+someone who can open the shelf: a Recipes sign on the front page and a Recipes line in the top
+bar's menu, both decided by `site/menu.js`, which also leaves the cookie `th_recipes=1` so the
+other topherhooper.com sites can list it.
 
 Nothing is cooked or written on the page. A recipe is added by showing Claude a photo of the page
 of the book, which types it into the **Recipes** Google Sheet; that sheet is the one place a recipe

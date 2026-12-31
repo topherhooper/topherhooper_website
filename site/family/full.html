@@ -16,14 +16,18 @@
   </head>
   <body class="full">
     <div class="topbar">
-      <!-- The same links every topherhooper.com site carries; see the note in /index.html. -->
-      <nav class="site-links" aria-label="topherhooper.com">
-        <a href="/">Home</a>
-        <a href="https://play.topherhooper.com/">Play</a>
-        <a href="https://quorum.topherhooper.com/">Quorum</a>
-        <a href="https://garden.topherhooper.com/">Garden</a>
-        <a href="/family/" aria-current="page">Family</a>
-      </nav>
+      <!-- The same menu every topherhooper.com site carries; see the note in /index.html. -->
+      <details class="site-menu">
+        <summary>Family</summary>
+        <nav aria-label="topherhooper.com">
+          <a href="/">Home</a>
+          <a href="https://play.topherhooper.com/">Play<span aria-hidden="true">games with friends</span></a>
+          <a href="https://quorum.topherhooper.com/">Quorum<span aria-hidden="true">find a time</span></a>
+          <a href="https://garden.topherhooper.com/">Garden<span aria-hidden="true">plan the year</span></a>
+          <a href="/family/" aria-current="page">Family<span aria-hidden="true">where we come from</span></a>
+          <a href="/recipes/" data-site="recipes" hidden>Recipes<span aria-hidden="true">what we cook</span></a>
+        </nav>
+      </details>
       <div class="account" id="account"></div>
     </div>
 
@@ -99,5 +103,6 @@
     <!-- The ?4 gets past copies of these files that browsers saved before they were set to be checked on every visit. -->
     <script src="/family/guard.js"></script>
     <script type="module" src="/family/family.js?4"></script>
+    <script type="module" src="/menu.js"></script>
   </body>
 </html>

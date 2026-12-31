@@ -20,13 +20,12 @@ body {
 [hidden] {
   display: none !important;
 }
-.site-links {
-  background: rgba(253, 252, 249, 0.7);
+.site-menu summary {
   box-shadow: 0 0 0 1px rgba(94, 54, 124, 0.12);
 }
 .topbar {
   position: relative;
-  z-index: 1;
+  z-index: 40; /* its menu opens over the title and the trees */
 }
 a:focus-visible,
 button:focus-visible,
