@@ -234,11 +234,12 @@ const commands = {
   },
   async status() {
     const rules = await api('GET', `${RULES}/projects/${PROJECT}/releases/cloud.firestore/recipes`).catch(missing);
-    const [info, state, people] = await Promise.all(['shelf/info', 'sync/state', 'access/people'].map(read));
+    const [info, state, people, last] = await Promise.all(['shelf/info', 'sync/state', 'access/people', 'sync/last'].map(read));
     const owners = Object.values((state?.fields?.json ? JSON.parse(state.fields.json.stringValue) : {}).owners ?? {});
     console.log(`rules: ${rules ? rules.updateTime : 'not published'}`);
     console.log(`shelves: ${info ? `${owners.length}, holding ${owners.reduce((n, o) => n + Object.keys(o.recipes ?? {}).length, 0)} recipes, sent ${info.fields?.synced?.timestampValue}` : 'nothing sent yet'}`);
     console.log(`people: ${people?.fields?.emails?.arrayValue?.values?.length ?? 0}`);
+    if (last) console.log(`last run: ${last.fields?.ok?.booleanValue ? 'worked' : 'FAILED'}, ${last.fields?.at?.timestampValue}, from ${last.fields?.from?.stringValue}\n  ${(last.fields?.said?.stringValue ?? '').replace(/\n/g, '\n  ')}`);
     const job = await api('GET', `https://cloudscheduler.googleapis.com/v1/projects/${PROJECT}/locations/us-central1/jobs/recipes-sync`).catch(() => null);
     console.log(`timer: ${job ? `${job.state}, last tried ${job.lastAttemptTime ?? 'never'}${job.status?.code ? ` (failed, code ${job.status.code})` : ''}` : 'not set'}`);
   },
