@@ -26,12 +26,18 @@ async function token() {
 }
 export const forget = () => (held = null);
 
-/** A document's fields, or null for someone the database refuses and for what is not there. */
+/**
+ * A document's fields. Null for someone who is signed out or whom the database refuses, and
+ * MISSING for a document that is not there: only someone on the list is told that much, so the
+ * two are different answers.
+ */
+const MISSING = {};
 async function doc(path) {
   const key = await token();
   if (!key) return null;
   const res = await fetch(`${API}${DOCS}/${path}`, { cache: 'no-store', headers: { Authorization: `Bearer ${key}` } });
-  if (res.status === 403 || res.status === 404) return null;
+  if (res.status === 403) return null;
+  if (res.status === 404) return MISSING;
   if (!res.ok) throw new Error(`database ${res.status}`);
   return (await res.json()).fields ?? {};
 }
@@ -40,10 +46,17 @@ const picture = (fields) => (fields?.jpeg ? `data:image/jpeg;base64,${fields.jpe
 
 /**
  * The shelf: { synced, books, recipes }, each recipe with what the list and the filters need.
- * Null for someone who is signed out or not on the list.
+ * Null for someone who is signed out or not on the list. Before the sheet has been sent for the
+ * first time there is no list yet, which is an empty shelf and not a closed one.
  */
-export const shelf = async () => json(await doc('shelf/index'));
-/** Whether this person may open the shelf. Asks for one small document, not the whole list. */
+export async function shelf() {
+  const fields = await doc('shelf/index');
+  return fields === MISSING ? { synced: '', books: {}, recipes: [] } : json(fields);
+}
+/**
+ * Whether this person may open the shelf. Asks for one small document, not the whole list; it
+ * need not be there, since the database only says "not there" to someone on the list.
+ */
 export const mayOpen = async () => (await doc('shelf/info')) !== null;
 /** One recipe's ingredients, steps and notes. */
 export const recipe = async (id) => json(await doc(`recipe/${encodeURIComponent(id)}`));
