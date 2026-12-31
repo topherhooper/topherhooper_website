@@ -14,7 +14,8 @@ rules_version = '2';
 //       The one thing the page writes.
 //   shelf/info      when the sheet was last sent. Holds nothing of a recipe: the front page asks
 //                   for it to learn whether this person has a shelf to open.
-//   sync/state      what the sync sent last time. Nobody reads it from the page.
+//   sync/state      what the sync sent last time, and sync/last how its last run went.
+//                   Nobody reads them from the page.
 //   access/people   { emails: [...] }  who may have a shelf. Set by scripts/recipes.mjs.
 //
 // Emails are stored in lower case. Nothing here names anyone, because this repo is public.

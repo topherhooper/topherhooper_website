@@ -215,12 +215,34 @@ async function main() {
       body: body && JSON.stringify(body),
     });
     if (res.status === 404 && method !== 'POST') return null;
-    if (!res.ok) throw new Error(`${method} ${new URL(url).hostname}${new URL(url).pathname.replace(/[^/]{16,}/g, '…')}: ${res.status}`);
+    if (!res.ok) throw new Error(`${method} ${new URL(url).hostname}${new URL(url).pathname.replace(/[^/]*(%40|@)[^/]*|[^/]{16,}/g, '…')}: ${res.status}`); // never an email or an id
     return raw ? Buffer.from(await res.arrayBuffer()) : res.json();
   }
   const put = (path, fields) => api('PATCH', `${FIRESTORE}/${DOCS}/${path}`, { fields });
   const drop = (path) => api('DELETE', `${FIRESTORE}/${DOCS}/${path}`);
   const json = (value) => ({ json: { stringValue: JSON.stringify(value) } });
+
+  // What this run said, kept in the database as well as printed, so that `recipes.mjs status`
+  // can show how the last run went wherever it ran. Counts and a status code, as above.
+  const said = [];
+  const say = (line) => (said.push(line), console.log(line));
+  const note = (ok) =>
+    put('sync/last', {
+      at: { timestampValue: new Date().toISOString() },
+      ok: { booleanValue: ok },
+      from: { stringValue: process.env.RECIPES_ROBOT ? 'Google Cloud' : 'GitHub' },
+      said: { stringValue: said.join('\n').slice(0, 2000) },
+    });
+  try {
+    await work();
+    if (!dry) await note(process.exitCode !== 1);
+  } catch (err) {
+    said.push(err.message);
+    if (!dry) await note(false).catch(() => {});
+    throw err;
+  }
+
+  async function work() {
 
   const SHEETS = `https://sheets.googleapis.com/v4/spreadsheets/${sheet}`;
   const tabs = await api('GET', `${SHEETS}/values:batchGet?ranges=Recipes&ranges=Books`);
@@ -247,7 +269,7 @@ async function main() {
   const stateDoc = await api('GET', `${FIRESTORE}/${DOCS}/sync/state`);
   const state = stateDoc?.fields?.json ? JSON.parse(stateDoc.fields.json.stringValue) : {};
   const was = state.owners ?? {};
-  console.log(`sheet: ${ids.length} recipes on ${Object.keys(shelves).length} shelves, ${skipped} rows skipped, ${unowned} rows with no "Added by", ${Object.keys(pictures).length} photos`);
+  say(`sheet: ${ids.length} recipes on ${Object.keys(shelves).length} shelves, ${skipped} rows skipped, ${unowned} rows with no "Added by", ${Object.keys(pictures).length} photos`);
 
   const strings = (v) => (v?.arrayValue?.values ?? []).map((x) => x.stringValue);
   async function every(path) {
@@ -331,7 +353,7 @@ async function main() {
     await put('shelf/info', { synced: { timestampValue: new Date().toISOString() } });
     await put('sync/state', json({ owners }));
   }
-  console.log(
+  say(
     `site: ${sent.lists} lists sent, ${sent.recipes} recipes sent, ${sent.photos} photos sent, ${sent.failed} photos unreadable, ${sent.removed} recipes removed${old ? `, ${old} documents of the old shared shelf removed` : ''}${dry ? ' (dry run: nothing written)' : ''}`,
   );
 
@@ -345,8 +367,9 @@ async function main() {
     const data = Object.values(back).map(({ col, values }) => ({ range: `Recipes!${letters(col)}2:${letters(col)}${values.length + 1}`, values: values.map((v) => [v]) }));
     await api('POST', `${SHEETS}/values:batchUpdate`, { valueInputOption: 'RAW', data });
   }
-  console.log(`sheet: ${back ? `${Object.keys(back).length} of its organizing columns ${dry ? 'would be' : ''} updated` : 'organizing columns unchanged'}`);
+  say(`sheet: ${back ? `${Object.keys(back).length} of its organizing columns ${dry ? 'would be' : ''} updated` : 'organizing columns unchanged'}`);
   if (sent.failed) process.exitCode = 1;
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
