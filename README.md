@@ -77,8 +77,10 @@ Until that is set up, nobody is on the list and the page shows no way in.
 
 `site/recipes/` is the recipe shelf at topherhooper.com/recipes: the contents by book on the left
 with filters above them (course, time, how many it feeds, what it is made with, labels), and the
-recipe beside it. It is for our house. The recipes are typed up from cookbooks we own, so none of
-them is in this repo and the page shows nothing to anyone else. The way in shows only for
+recipe beside it. It is for our house, and it is a shelf each: a recipe belongs to the person who
+added it, and nobody else can open it, not even someone else on the list. The recipes are typed up
+from cookbooks their owner has, so none of them is in this repo and one person's are not handed
+to another. The way in shows only for
 someone who can open the shelf: a Recipes sign on the front page and a Recipes line in the top
 bar's menu, both decided by `site/menu.js`, which also leaves the cookie `th_recipes=1` so the
 other topherhooper.com sites can list it.
@@ -92,14 +94,17 @@ How the sheet reaches the page:
 
 - `scripts/recipes-sync.mjs` runs about every half hour in `.github/workflows/recipes.yml`, as the
   same service account that deploys the site. It reads the sheet's Recipes and Books tabs, and
-  writes a private Firestore database named `recipes`: one document for the list, one per recipe
-  for its ingredients and steps. It sends only what changed.
+  writes a private Firestore database named `recipes`: for each person, one document for their
+  list and one per recipe for its ingredients and steps. A row goes to the shelf of the email
+  in its **Added by** column, and a row that names no one goes nowhere. It sends only what
+  changed.
 - A photo is an image in the Drive folder **Recipe photos** whose name starts with the recipe's
   id (`R012.jpg`). The sync shrinks it and stores it, with a small one for the list.
-- The page's one kind of writing is how recipes are organized. Groups are shared by everyone on
-  the list; stars and labels are each person's own. The sync copies them back into three columns
-  of the sheet (Groups, Starred by, Labels by person) so Claude can see them when it plans a meal.
-- `firestore.recipes.rules` gives the database only to a signed-in, verified email on its list.
+- The page's one kind of writing is how a person organizes their own recipes: stars, groups and
+  labels. The sync copies them back into three columns of the sheet (Groups, Starred, Labels) so
+  Claude can see them when it plans a meal.
+- `firestore.recipes.rules` gives a shelf only to the signed-in, verified email it is kept
+  under, and only while that email is on the list.
   `site/recipes/store.js` makes the page's calls to it; `site/recipes/shelf.js` is the filtering
   and reading, with no page in it.
 

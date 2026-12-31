@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ANY_TIME, LOOSE, choices, cookLink, filtersOn, ingredients, listed, mins, named, noFilters, pass, steps, toggled, withMarks } from '../site/recipes/shelf.js';
-import { letters, marksForSheet, photoIdOf, plan, shelfFrom } from './recipes-sync.mjs';
+import { letters, marksForSheet, ownerOf, photoIdOf, plan, shelfFrom, shelvesFrom } from './recipes-sync.mjs';
 
-const HEAD = ['ID', 'Title', 'Book', 'Page', 'Serves', 'Hands-on min', 'Total min', 'Tags', 'Main ingredients', 'Ingredients', 'Steps', 'Notes', 'Last cooked', 'Added', 'Checked', 'Course', 'Groups', 'Starred by', 'Labels by person'];
+const HEAD = ['ID', 'Title', 'Book', 'Page', 'Serves', 'Hands-on min', 'Total min', 'Tags', 'Main ingredients', 'Ingredients', 'Steps', 'Notes', 'Last cooked', 'Added', 'Checked', 'Course', 'Groups', 'Starred', 'Labels', 'Added by'];
 const row = (id, title, book, serves, total, tags, main, course, added = '', cooked = '') => [id, title, book, '10', serves, '10', total, tags, main, '1 | cup | flour |', '1. Mix.', '', cooked, added, '', course];
 const ROWS = [
   HEAD,
@@ -73,21 +73,45 @@ test('only what changed is sent', () => {
   assert.deepEqual([fewer.goneRecipes, fewer.gonePhotos, fewer.photos], [['R004'], ['R001'], ['R003']]);
 });
 
-test('groups, stars and labels go back to their own columns of the sheet', () => {
-  const groups = { R001: ['Taco night'], R003: ['Taco night', 'Sides we like'] };
-  const people = [
-    { name: 'Sam', marks: { R001: { star: true, labels: ['spicy'] } } },
-    { name: 'Alex', marks: { R001: { star: true, labels: [] }, R002: { star: false, labels: ['quick', 'kids'] } } },
-  ];
-  const back = marksForSheet(ROWS, groups, people);
+test('each row goes to the shelf of the person who added it, and to nobody else’s', () => {
+  const by = (who) => (r, i) => (i ? [...r, '', '', '', who(i)] : r);
+  const rows = ROWS.map(by((i) => ['Sam@Example.com ', 'alex@example.com', 'sam@example.com', ''][i - 1]));
+  const { shelves, skipped, unowned } = shelvesFrom(rows, [...BOOKS, ['Sides', 'Sides, Mostly', 'B. Cook', '']]);
+  assert.deepEqual(Object.keys(shelves).sort(), ['alex@example.com', 'sam@example.com']);
+  assert.deepEqual(ids(shelves['sam@example.com'].index.recipes), ['R001', 'R003']);
+  assert.deepEqual(ids(shelves['alex@example.com'].index.recipes), ['R002']);
+  assert.deepEqual(Object.keys(shelves['alex@example.com'].details), ['R002']);
+  // A shelf lists only the books its own recipes are from.
+  assert.deepEqual(Object.keys(shelves['sam@example.com'].index.books), ['Weeknights', 'Sides']);
+  assert.deepEqual(Object.keys(shelves['alex@example.com'].index.books), ['Weeknights']);
+  // A row that names no one is on no shelf.
+  assert.deepEqual([skipped, unowned], [0, 1]);
+  assert.ok(!JSON.stringify(shelves).includes('Loaf'));
+  assert.ok(!JSON.stringify(Object.values(shelves)).includes('example.com')); // an email is where a shelf is kept, never in it
+  assert.deepEqual(['a@b.co', ' A@B.Co ', 'Sam', '', 'a@b', 'a b@c.d', 'a/b@c.d'].map(ownerOf), ['a@b.co', 'a@b.co', '', '', '', '', '']);
+  // With no "Added by" column at all, nothing is on a shelf.
+  assert.deepEqual(shelvesFrom(ROWS, BOOKS).shelves, {});
+});
+test('a recipe that changes hands leaves one shelf and joins the other', () => {
+  const rows = (who) => ROWS.map((r, i) => (i ? [...r, '', '', '', i === 1 ? who : 'sam@example.com'] : r));
+  const before = shelvesFrom(rows('sam@example.com'), BOOKS).shelves;
+  const state = plan(before['sam@example.com'], {}).next;
+  const after = shelvesFrom(rows('alex@example.com'), BOOKS).shelves;
+  assert.deepEqual(plan(after['sam@example.com'], {}, state).goneRecipes, ['R001']);
+  assert.deepEqual(plan(after['alex@example.com'], {}, undefined).recipes, ['R001']);
+});
+
+test('stars, groups and labels go back to their own columns of the sheet', () => {
+  const marks = { R001: { star: true, groups: ['Taco night'], labels: ['spicy'] }, R002: { star: false, groups: [], labels: ['quick', 'kids'] }, R003: { groups: ['Taco night', 'Sides we like'] } };
+  const back = marksForSheet(ROWS, marks);
   assert.deepEqual(back.Groups, { col: 16, values: ['Taco night', '', 'Taco night, Sides we like', ''] });
-  assert.deepEqual(back['Starred by'], { col: 17, values: ['Alex, Sam', '', '', ''] });
-  assert.deepEqual(back['Labels by person'], { col: 18, values: ['Sam: spicy', 'Alex: quick, kids', '', ''] });
+  assert.deepEqual(back.Starred, { col: 17, values: ['yes', '', '', ''] });
+  assert.deepEqual(back.Labels, { col: 18, values: ['spicy', 'quick, kids', '', ''] });
   // Once the sheet says so, there is nothing to write.
-  const said = ROWS.map((r, i) => (i ? [...r, ...Array(16 - r.length).fill(''), back.Groups.values[i - 1], back['Starred by'].values[i - 1], back['Labels by person'].values[i - 1]] : r));
-  assert.equal(marksForSheet(said, groups, people), null);
+  const said = ROWS.map((r, i) => (i ? [...r, ...Array(16 - r.length).fill(''), back.Groups.values[i - 1], back.Starred.values[i - 1], back.Labels.values[i - 1]] : r));
+  assert.equal(marksForSheet(said, marks), null);
   // A sheet without those columns is left alone.
-  assert.equal(marksForSheet([HEAD.slice(0, 16), ...ROWS.slice(1)], groups, people), null);
+  assert.equal(marksForSheet([HEAD.slice(0, 16), ...ROWS.slice(1)], marks), null);
   assert.deepEqual([letters(0), letters(16), letters(25), letters(26), letters(27)], ['A', 'Q', 'Z', 'AA', 'AB']);
 });
 

@@ -1,6 +1,7 @@
-// The recipes are not in this repo or on this page: they are typed up from books we own. They
-// sit in a private database that answers only the people on its list; firestore.recipes.rules
-// is what enforces that, not this script. These are the few calls the page makes to it.
+// The recipes are not in this repo or on this page: they are typed up from books their owner
+// has. They sit in a private database, a shelf for each person on its list, and it answers a
+// person only for their own shelf; firestore.recipes.rules is what enforces that, not this
+// script. These are the few calls the page makes to it.
 import { CONFIG } from '/account.js';
 
 const DOCS = `projects/${CONFIG.projectId}/databases/recipes/documents`;
@@ -44,24 +45,33 @@ async function doc(path) {
 const json = (fields) => (fields?.json ? JSON.parse(fields.json.stringValue) : null);
 const picture = (fields) => (fields?.jpeg ? `data:image/jpeg;base64,${fields.jpeg.bytesValue}` : null);
 
+/** Who is signed in, as the database knows them: their shelf is kept under their email. */
+const email = (key) => JSON.parse(atob(key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email?.toLowerCase() ?? '';
+const mine = (key) => `shelves/${encodeURIComponent(email(key))}`;
+/** A document on this person's own shelf. */
+const own = async (path) => {
+  const key = await token();
+  return key ? doc(`${mine(key)}/${path}`) : null;
+};
+
 /**
- * The shelf: { synced, books, recipes }, each recipe with what the list and the filters need.
- * Null for someone who is signed out or not on the list. Before the sheet has been sent for the
- * first time there is no list yet, which is an empty shelf and not a closed one.
+ * This person's shelf: { synced, books, recipes }, each recipe with what the list and the
+ * filters need. Null for someone who is signed out or not on the list. Someone on the list
+ * with no recipes of their own yet has no list, which is an empty shelf and not a closed one.
  */
 export async function shelf() {
-  const fields = await doc('shelf/index');
+  const fields = await own('shelf/index');
   return fields === MISSING ? { synced: '', books: {}, recipes: [] } : json(fields);
 }
 /**
- * Whether this person may open the shelf. Asks for one small document, not the whole list; it
- * need not be there, since the database only says "not there" to someone on the list.
+ * Whether this person may have a shelf. Asks for one small document that holds nothing of a
+ * recipe; it need not be there, since the database only says "not there" to someone on the list.
  */
 export const mayOpen = async () => (await doc('shelf/info')) !== null;
 /** One recipe's ingredients, steps and notes. */
-export const recipe = async (id) => json(await doc(`recipe/${encodeURIComponent(id)}`));
+export const recipe = async (id) => json(await own(`recipe/${encodeURIComponent(id)}`));
 /** One recipe's photo, as an address an <img> can show. */
-export const photo = async (id) => picture(await doc(`photo/${encodeURIComponent(id)}`));
+export const photo = async (id) => picture(await own(`photo/${encodeURIComponent(id)}`));
 
 /** The small pictures beside the list, many at once: { id: address }. */
 export async function thumbs(ids) {
@@ -70,7 +80,7 @@ export async function thumbs(ids) {
   const res = await fetch(`${API}projects/${CONFIG.projectId}/databases/recipes/documents:batchGet`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ documents: ids.map((id) => `${DOCS}/thumb/${id}`) }),
+    body: JSON.stringify({ documents: ids.map((id) => `${DOCS}/shelves/${email(key)}/thumb/${id}`) }),
   });
   if (!res.ok) return {};
   const found = {};
@@ -78,55 +88,44 @@ export async function thumbs(ids) {
   return found;
 }
 
-/* ---- How recipes are organized: the one thing the page writes. Groups are shared by
-   everyone on the list; stars and labels are each person's own. ---- */
+/* ---- How this person has organized their recipes: the one thing the page writes. ---- */
 
 const strings = (value) => (value?.arrayValue?.values ?? []).map((v) => v.stringValue);
 const list = (names) => ({ arrayValue: { values: names.map((stringValue) => ({ stringValue })) } });
-/** Who is signed in, as the database knows them. */
-const uid = (key) => JSON.parse(atob(key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id;
 
-async function all(key, path) {
-  const docs = [];
-  let next = '';
-  do {
-    const res = await fetch(`${API}${DOCS}/${path}?pageSize=300${next && `&pageToken=${encodeURIComponent(next)}`}`, { cache: 'no-store', headers: { Authorization: `Bearer ${key}` } });
-    if (!res.ok) throw new Error(`database ${res.status}`);
-    const page = await res.json();
-    for (const d of page.documents ?? []) docs.push([decodeURIComponent(d.name.split('/').pop()), d.fields ?? {}]);
-    next = page.nextPageToken ?? '';
-  } while (next);
-  return docs;
-}
-
-/** Everything that has been grouped, and what this person starred and labelled: { id: { star, groups, labels } }. */
+/** What this person has starred, grouped and labelled: { id: { star, groups, labels } }. */
 export async function marks() {
   const key = await token();
   const found = {};
   if (!key) return found;
-  const [shared, mine] = await Promise.all([all(key, 'mark'), all(key, `person/${uid(key)}/mark`)]);
-  for (const [id, fields] of shared) found[id] = { groups: strings(fields.groups) };
-  for (const [id, fields] of mine) found[id] = { ...found[id], star: fields.star?.booleanValue === true, labels: strings(fields.labels) };
+  let next = '';
+  do {
+    const res = await fetch(`${API}${DOCS}/${mine(key)}/mark?pageSize=300${next && `&pageToken=${encodeURIComponent(next)}`}`, { cache: 'no-store', headers: { Authorization: `Bearer ${key}` } });
+    if (!res.ok) throw new Error(`database ${res.status}`);
+    const page = await res.json();
+    for (const d of page.documents ?? [])
+      found[decodeURIComponent(d.name.split('/').pop())] = { star: d.fields?.star?.booleanValue === true, groups: strings(d.fields?.groups), labels: strings(d.fields?.labels) };
+    next = page.nextPageToken ?? '';
+  } while (next);
   return found;
 }
 
-async function save(path, fields) {
+/**
+ * Keep how a recipe is organized: any of { star, groups, labels }, leaving the rest as it was.
+ * Throws if the database did not take it.
+ */
+export async function saveMark(id, change) {
   const key = await token();
   if (!key) throw new Error('signed out');
-  const res = await fetch(`${API}${DOCS}/${path.replace('{me}', uid(key))}`, {
+  const fields = {};
+  if ('star' in change) fields.star = { booleanValue: change.star };
+  if ('groups' in change) fields.groups = list(change.groups);
+  if ('labels' in change) fields.labels = list(change.labels);
+  const mask = Object.keys(fields).map((f) => `updateMask.fieldPaths=${f}`).join('&');
+  const res = await fetch(`${API}${DOCS}/${mine(key)}/mark/${encodeURIComponent(id)}?${mask}`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields }),
   });
   if (!res.ok) throw new Error(`database ${res.status}`);
-}
-/** Keep the groups a recipe is in, for everyone. Throws if the database did not take it. */
-export const saveGroups = (id, groups) => save(`mark/${encodeURIComponent(id)}`, { groups: list(groups) });
-/**
- * Keep this person's own star and labels for a recipe. Their name goes beside them so the
- * sheet can say whose they are.
- */
-export async function saveMine(id, { star, labels }, name) {
-  await save(`person/{me}/mark/${encodeURIComponent(id)}`, { star: { booleanValue: star }, labels: list(labels) });
-  await save('person/{me}', { name: { stringValue: String(name ?? '').slice(0, 80) } }).catch(() => {});
 }

@@ -110,14 +110,14 @@ const commands = {
     const emails = emailsOf(args);
     if (!emails.length) throw new Error('usage: recipes.mjs people <email>...   (this replaces the list)');
     await api('PATCH', `${FIRESTORE}/${DB}/documents/access/people`, { fields: { emails: { arrayValue: { values: emails.map((e) => ({ stringValue: e })) } } } });
-    console.log(`${emails.length} ${emails.length === 1 ? 'person' : 'people'} may open the shelf.`);
+    console.log(`${emails.length} ${emails.length === 1 ? 'person' : 'people'} may have a shelf.`);
   },
   async status() {
     const rules = await api('GET', `${RULES}/projects/${PROJECT}/releases/cloud.firestore/recipes`).catch(missing);
-    const [index, people] = await Promise.all(['shelf/index', 'access/people'].map(read));
-    const shelf = index?.fields?.json ? JSON.parse(index.fields.json.stringValue) : null;
+    const [info, state, people] = await Promise.all(['shelf/info', 'sync/state', 'access/people'].map(read));
+    const owners = Object.values((state?.fields?.json ? JSON.parse(state.fields.json.stringValue) : {}).owners ?? {});
     console.log(`rules: ${rules ? rules.updateTime : 'not published'}`);
-    console.log(`shelf: ${shelf ? `${shelf.recipes.length} recipes, sent ${shelf.synced}` : 'nothing sent yet'}`);
+    console.log(`shelves: ${info ? `${owners.length}, holding ${owners.reduce((n, o) => n + Object.keys(o.recipes ?? {}).length, 0)} recipes, sent ${info.fields?.synced?.timestampValue}` : 'nothing sent yet'}`);
     console.log(`people: ${people?.fields?.emails?.arrayValue?.values?.length ?? 0}`);
   },
 };
