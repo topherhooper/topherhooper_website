@@ -6,9 +6,12 @@
 // A shelf each: a row's "Added by" column holds the email of the person whose recipe it is, and
 // the row goes to that person's shelf and nobody else's. A row that names no one goes nowhere.
 //
-// It runs on a timer in .github/workflows/recipes.yml, as the service account the sheet and its
-// photos folder are shared with. Needs: GOOGLE_TOKEN (an access token for Sheets, Drive and
-// Firestore) and RECIPES_SHEET (the sheet's id). `--dry` reads and reports without writing.
+// It runs on a timer, as the service account the sheet and its photos folder are shared with:
+// from Google Cloud (set up by `node scripts/recipes.mjs timer`), and from
+// .github/workflows/recipes.yml, whose own timer GitHub often skips. Needs RECIPES_SHEET (the
+// sheet's id) and either GOOGLE_TOKEN (an access token for Sheets, Drive and Firestore) or, on
+// Google Cloud, RECIPES_ROBOT (the service account to get one as). `--dry` reads and reports
+// without writing.
 //
 // This repo and its workflow logs are public, and the recipes are from published books. So
 // nothing here prints a title, an ingredient, a name or an id from the sheet: counts only.
@@ -182,11 +185,27 @@ export function plan(shelf, photoVersions, state = {}) {
 
 /* ---- The network half. ---- */
 
+/**
+ * On Google Cloud there is no token handed in: the machine's own account asks for one as the
+ * sync's service account, with the reach the sheet, the photos and the database need.
+ */
+async function minted(robot) {
+  const meta = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', { headers: { 'Metadata-Flavor': 'Google' } });
+  if (!meta.ok) throw new Error(`metadata token: ${meta.status}`);
+  const res = await fetch(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${robot}:generateAccessToken`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${(await meta.json()).access_token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ lifetime: '600s', scope: ['spreadsheets', 'drive.readonly', 'datastore'].map((s) => `https://www.googleapis.com/auth/${s}`) }),
+  });
+  if (!res.ok) throw new Error(`token as the sync's account: ${res.status}`);
+  return (await res.json()).accessToken;
+}
+
 async function main() {
-  const token = process.env.GOOGLE_TOKEN;
   const sheet = process.env.RECIPES_SHEET;
   const dry = process.argv.includes('--dry');
-  if (!token || !sheet) throw new Error('Set GOOGLE_TOKEN and RECIPES_SHEET.');
+  const token = process.env.GOOGLE_TOKEN || (process.env.RECIPES_ROBOT && (await minted(process.env.RECIPES_ROBOT)));
+  if (!token || !sheet) throw new Error('Set RECIPES_SHEET, and GOOGLE_TOKEN or RECIPES_ROBOT.');
 
   // Errors say where and what status, never the body: Google's error text can quote a cell.
   async function api(method, url, body, raw) {

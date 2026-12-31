@@ -7,6 +7,8 @@
 //                                               the sync needs, and who may open the shelf
 //   node scripts/recipes.mjs rules              publish firestore.recipes.rules after a change
 //   node scripts/recipes.mjs people <email>...  replace the list of who may open the shelf
+//   node scripts/recipes.mjs timer <sheet id>   run the sync from Google Cloud twice an hour
+//   node scripts/recipes.mjs timer off          stop that
 //   node scripts/recipes.mjs status             what is there now
 //
 // It acts as whoever `gcloud auth login` signed in. No dependencies on purpose. Every step of
@@ -112,6 +114,124 @@ const commands = {
     await api('PATCH', `${FIRESTORE}/${DB}/documents/access/people`, { fields: { emails: { arrayValue: { values: emails.map((e) => ({ stringValue: e })) } } } });
     console.log(`${emails.length} ${emails.length === 1 ? 'person' : 'people'} may have a shelf.`);
   },
+  /**
+   * The sync on Google Cloud's clock. GitHub's own timer for .github/workflows/recipes.yml fired
+   * once in its first six hours, so this is the one that is counted on: a Cloud Scheduler job
+   * that, twice an hour, starts a small Cloud Build which fetches this repo's main and runs
+   * scripts/recipes-sync.mjs as the same service account the workflow uses.
+   *
+   * Who may do what, kept narrow: the job acts as an account of its own (recipes-timer) that
+   * has no key and nothing else to do; it may start builds, and may have them run as the sync's
+   * account. That account gains only the right to write logs and to ask for its own tokens.
+   */
+  async timer(sheet) {
+    const JOB = `projects/${PROJECT}/locations/us-central1/jobs/recipes-sync`;
+    const SCHEDULER = 'https://cloudscheduler.googleapis.com/v1';
+    if (sheet === 'off') {
+      const gone = await api('DELETE', `${SCHEDULER}/${JOB}`).catch(missing);
+      return console.log(gone ? 'Stopped the timer.' : 'There was no timer.');
+    }
+    if (!/^[\w-]{20,}$/.test(sheet ?? '')) throw new Error('usage: recipes.mjs timer <the sheet\'s id>   (or: timer off)');
+    const IAM = `https://iam.googleapis.com/v1/projects/${PROJECT}/serviceAccounts`;
+    const TIMER = `recipes-timer@${PROJECT}.iam.gserviceaccount.com`;
+
+    await api('POST', `https://serviceusage.googleapis.com/v1/projects/${PROJECT}/services:batchEnable`, {
+      serviceIds: ['cloudscheduler.googleapis.com', 'cloudbuild.googleapis.com', 'iamcredentials.googleapis.com'],
+    });
+
+    // 1. The timer's own account.
+    if (await api('GET', `${IAM}/${TIMER}`).catch(missing)) console.log('The timer\'s account is already there.');
+    else {
+      await api('POST', IAM, { accountId: 'recipes-timer', serviceAccount: { displayName: 'Recipes sync timer', description: 'Cloud Scheduler starts the recipe sync build as this. No keys.' } });
+      await new Promise((r) => setTimeout(r, 8000)); // a new account takes a moment to be known everywhere
+      console.log('Made the timer\'s account.');
+    }
+
+    // 2. On the project: the timer may start builds, the sync's account may write its logs.
+    const policyUrl = `https://cloudresourcemanager.googleapis.com/v1/projects/${PROJECT}`;
+    const policy = await api('POST', `${policyUrl}:getIamPolicy`, { options: { requestedPolicyVersion: 3 } });
+    let changed = false;
+    for (const [role, member] of [
+      ['roles/cloudbuild.builds.editor', `serviceAccount:${TIMER}`],
+      ['roles/logging.logWriter', `serviceAccount:${ROBOT}`],
+    ]) {
+      if ((policy.bindings ?? []).some((b) => b.role === role && !b.condition && b.members?.includes(member))) continue;
+      const binding = (policy.bindings ?? []).find((b) => b.role === role && !b.condition);
+      if (binding) binding.members.push(member);
+      else policy.bindings = [...(policy.bindings ?? []), { role, members: [member] }];
+      changed = true;
+    }
+    if (changed) {
+      policy.version = 3;
+      await api('POST', `${policyUrl}:setIamPolicy`, { policy });
+    }
+    console.log(changed ? 'Let the timer start builds and the sync write logs.' : 'The timer can already start builds.');
+
+    // 3. On the sync's account: the timer may run a build as it, and it may ask for its own tokens.
+    const own = await api('POST', `${IAM}/${ROBOT}:getIamPolicy`, {});
+    let ownChanged = false;
+    for (const [role, member] of [
+      ['roles/iam.serviceAccountUser', `serviceAccount:${TIMER}`],
+      ['roles/iam.serviceAccountTokenCreator', `serviceAccount:${ROBOT}`],
+    ]) {
+      const binding = (own.bindings ?? []).find((b) => b.role === role);
+      if (binding?.members?.includes(member)) continue;
+      if (binding) binding.members.push(member);
+      else own.bindings = [...(own.bindings ?? []), { role, members: [member] }];
+      ownChanged = true;
+    }
+    if (ownChanged) await api('POST', `${IAM}/${ROBOT}:setIamPolicy`, { policy: own });
+    console.log(ownChanged ? 'Let builds run as the sync\'s account.' : 'Builds can already run as the sync\'s account.');
+
+    // 4. The job. Its build prints what the sync prints, counts only, to the project's own logs.
+    const build = {
+      steps: [
+        { name: 'gcr.io/cloud-builders/git', args: ['clone', '--depth=1', 'https://github.com/topherhooper/topherhooper_website', 'site'] },
+        {
+          name: 'node:22',
+          dir: 'site',
+          entrypoint: 'bash',
+          args: ['-c', 'npm install --no-save --no-audit --no-fund sharp@0.34 && node scripts/recipes-sync.mjs'],
+          env: [`RECIPES_SHEET=${sheet}`, `RECIPES_ROBOT=${ROBOT}`],
+        },
+      ],
+      timeout: '600s',
+      serviceAccount: `projects/${PROJECT}/serviceAccounts/${ROBOT}`,
+      options: { logging: 'CLOUD_LOGGING_ONLY' },
+      tags: ['recipes-sync'],
+    };
+    const job = {
+      name: JOB,
+      description: 'Sends the Recipes sheet to topherhooper.com/recipes (topherhooper_website scripts/recipes.mjs timer).',
+      schedule: '17,47 * * * *',
+      timeZone: 'Etc/UTC',
+      attemptDeadline: '60s',
+      httpTarget: {
+        uri: `https://cloudbuild.googleapis.com/v1/projects/${PROJECT}/builds`,
+        httpMethod: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: Buffer.from(JSON.stringify(build)).toString('base64'),
+        oauthToken: { serviceAccountEmail: TIMER, scope: 'https://www.googleapis.com/auth/cloud-platform' },
+      },
+    };
+    if (await api('GET', `${SCHEDULER}/${JOB}`).catch(missing)) await api('PATCH', `${SCHEDULER}/${JOB}`, job);
+    else await api('POST', `${SCHEDULER}/projects/${PROJECT}/locations/us-central1/jobs`, job);
+    console.log('The timer is set: the sync runs at :17 and :47. Starting it once now...');
+
+    // 5. Once now, and wait to see that it worked.
+    const since = new Date(Date.now() - 5000).toISOString();
+    await api('POST', `${SCHEDULER}/${JOB}:run`, {});
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 6000));
+      const { builds: recent = [] } = await api('GET', `https://cloudbuild.googleapis.com/v1/projects/${PROJECT}/builds?pageSize=20`);
+      const builds = recent.filter((b) => b.tags?.includes('recipes-sync') && b.createTime > since);
+      const status = builds[0]?.status;
+      if (!status || ['QUEUED', 'WORKING', 'PENDING'].includes(status)) continue;
+      return console.log(status === 'SUCCESS' ? 'It ran: the first build succeeded.' : `The first build ended ${status}: ${builds[0].statusDetail ?? ''}\n  ${builds[0].logUrl}`);
+    }
+    const state = await api('GET', `${SCHEDULER}/${JOB}`);
+    console.log(`No build finished in four minutes. The job's last try said: ${JSON.stringify(state.status ?? {})}`);
+  },
   async status() {
     const rules = await api('GET', `${RULES}/projects/${PROJECT}/releases/cloud.firestore/recipes`).catch(missing);
     const [info, state, people] = await Promise.all(['shelf/info', 'sync/state', 'access/people'].map(read));
@@ -119,6 +239,8 @@ const commands = {
     console.log(`rules: ${rules ? rules.updateTime : 'not published'}`);
     console.log(`shelves: ${info ? `${owners.length}, holding ${owners.reduce((n, o) => n + Object.keys(o.recipes ?? {}).length, 0)} recipes, sent ${info.fields?.synced?.timestampValue}` : 'nothing sent yet'}`);
     console.log(`people: ${people?.fields?.emails?.arrayValue?.values?.length ?? 0}`);
+    const job = await api('GET', `https://cloudscheduler.googleapis.com/v1/projects/${PROJECT}/locations/us-central1/jobs/recipes-sync`).catch(() => null);
+    console.log(`timer: ${job ? `${job.state}, last tried ${job.lastAttemptTime ?? 'never'}${job.status?.code ? ` (failed, code ${job.status.code})` : ''}` : 'not set'}`);
   },
 };
 
