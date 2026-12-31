@@ -92,8 +92,11 @@ chat with the ask filled in, and the cooking (the recipe card, timers, alarms) h
 
 How the sheet reaches the page:
 
-- `scripts/recipes-sync.mjs` runs about every half hour in `.github/workflows/recipes.yml`, as the
-  same service account that deploys the site. It reads the sheet's Recipes and Books tabs, and
+- `scripts/recipes-sync.mjs` runs twice an hour from Google Cloud, as the same service account
+  that deploys the site: `node scripts/recipes.mjs timer <the sheet's id>` sets up a Cloud
+  Scheduler job that starts a small Cloud Build of this repo's `main` (`timer off` stops it).
+  `.github/workflows/recipes.yml` runs the same script and can be started by hand; its own
+  timer is left on as a spare, but GitHub fired it once in its first six hours. It reads the sheet's Recipes and Books tabs, and
   writes a private Firestore database named `recipes`: for each person, one document for their
   list and one per recipe for its ingredients and steps. A row goes to the shelf of the email
   in its **Added by** column, and a row that names no one goes nowhere. It sends only what
